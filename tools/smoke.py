@@ -147,6 +147,14 @@ def main():
         cdp.call("Page.navigate", url="file:///" + APP.replace("\\", "/") + "#charge")
         time.sleep(1.3)
         check("充电页有功率上限控件", "功率上限" in (ev("document.body.innerText") or ""))
+        check("默认功率上限 100kW", ev("S.charge.limitKw") == 100, ev("S.charge.limitKw"))
+        check("桩最大功率有值", "undefined" not in (ev("document.body.innerText") or ""))
+        # 旧缓存缺 pileKw/limitKw 时不应出现 undefined
+        ev("localStorage.setItem('exeed_app_v4', JSON.stringify(Object.assign({}, S, {charge:{plugged:true,charging:false,power:0,limit:90,schedOn:false,schedTime:'23:30',schedRepeat:'每天',preheat:false,kwh:18.4}})))")
+        cdp.call("Page.reload")
+        time.sleep(1.6)
+        check("旧缓存补齐功率字段", ev("S.charge.pileKw") == 120 and ev("S.charge.limitKw") == 100,
+              "%s / %s" % (ev("S.charge.pileKw"), ev("S.charge.limitKw")))
         ev("A.pwSet(30)")
         time.sleep(1.5)
         check("功率上限可调", ev("S.charge.limitKw") == 30, ev("S.charge.limitKw"))
@@ -158,7 +166,7 @@ def main():
         time.sleep(1.5)
         check("提高上限功率回升", (ev("S.charge.power") or 0) > 60, ev("S.charge.power"))
 
-        total = 29
+        total = 32
         print("\n结果：%d 通过 / %d 失败" % (total - len(fails), len(fails)))
         sys.exit(1 if fails else 0)
     finally:

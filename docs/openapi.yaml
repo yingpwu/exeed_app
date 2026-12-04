@@ -566,7 +566,7 @@ paths:
                   minimum: 20
                   maximum: 120
                   multipleOf: 5
-                  description: 期望功率上限（kW），不得超过充电桩 `maxPowerKw`
+                  description: 期望功率上限（kW），默认 100，不得超过充电桩 `maxPowerKw`
       responses:
         '200':
           description: OK
@@ -1854,7 +1854,7 @@ components:
         charging: { type: boolean }
         powerKw: { type: number, description: "实际功率 = min(maxPowerKw, powerLimitKw, 电池可接受功率)" }
         maxPowerKw: { type: number, description: 桩/充电机能提供的最大功率 }
-        powerLimitKw: { type: number, minimum: 20, maximum: 120, multipleOf: 5, description: 用户设定的功率上限 }
+        powerLimitKw: { type: number, default: 100, minimum: 20, maximum: 120, multipleOf: 5, description: 用户设定的功率上限，默认 100 }
         chargeType: { type: string, enum: [ac, dc] }
         soc: { type: integer }
         limitPct: { type: integer }

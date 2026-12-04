@@ -49,7 +49,7 @@ GET /vehicles/{vin}/charging
 | --- | --- |
 | `chargeType` | `ac` 交流慢充 / `dc` 直流快充 |
 | `maxPowerKw` | 当前充电桩（充电机）能提供的最大功率，来自桩侧握手或车端 BMS 上报 |
-| `powerLimitKw` | 用户设定的功率上限，默认 60，取值 20–120（步长 5，且不超过 `maxPowerKw`）；见第 3 章 |
+| `powerLimitKw` | 用户设定的功率上限，默认 100，取值 20–120（步长 5，且不超过 `maxPowerKw`）；见第 3 章 |
 | `powerKw` | 当前**实际**功率 = `min(maxPowerKw, powerLimitKw, 电池当前可接受功率)`；未插枪或未充电时为 0 |
 | `curve` | 最近一次充电的采样曲线，最多 60 个点，5 分钟粒度 |
 | `tariff` | 当前时段电价，用于「当前功率 = 每小时成本」的实时展示 |
@@ -116,7 +116,7 @@ PUT /vehicles/{vin}/charging/power
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `powerLimitKw` | number | 功率上限，kW。范围 20–120，步长 5，且 `<= charging.maxPowerKw`；家充桩可下探到 6 kW 时由服务端按桩能力下发 |
+| `powerLimitKw` | number | 功率上限，kW。默认 100，范围 20–120，步长 5，且 `<= charging.maxPowerKw`；家充桩可下探到 6 kW 时由服务端按桩能力下发 |
 
 约束与错误码：
 

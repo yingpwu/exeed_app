@@ -384,7 +384,7 @@ const DEFAULT={
   climate:{on:false,temp:24,fan:3,mode:'face',defrost:false,seatL:0,seatR:0,wheel:false},
   battery:{soc:68,ev:202,total:1180,fuel:43,soh:97.2,cycles:214,delta:3,capKwh:40},
   charge:{plugged:true,charging:false,power:0,limit:90,schedOn:false,schedTime:'23:30',schedRepeat:'每天',preheat:false,kwh:18.4,
-    pileKw:120,limitKw:60},
+    pileKw:120,limitKw:100},
   key:{prox:true,awayLock:true,dist:2.0,shares:[{id:'k1',name:'家人 · 王婷',perm:'full',exp:'2026-12-11 23:59',used:'今天 08:12'}],log:[]},
   sec:{sentry:false,sens:2,fence:false,radius:500,fenceName:'大连 · 星海广场',alerts:[]},
   energy:{week:[13.2,15.6,11.8,14.4,12.6,9.8,16.2],todayKm:42.6,todayKwh:5.9},
@@ -426,7 +426,14 @@ const DEFAULT={
 };
 let S=load();
 function load(){
-  try{const r=JSON.parse(localStorage.getItem(KEY));if(r&&r.car)return Object.assign(structuredClone(DEFAULT),r);}catch(e){}
+  try{const r=JSON.parse(localStorage.getItem(KEY));
+    if(r&&r.car){
+      const m=Object.assign(structuredClone(DEFAULT),r);
+      // 旧缓存浅合并会丢掉嵌套对象里的新字段，这里按默认值补齐
+      m.battery=Object.assign(structuredClone(DEFAULT.battery),r.battery||{});
+      m.charge=Object.assign(structuredClone(DEFAULT.charge),r.charge||{});
+      return m;
+    }}catch(e){}
   return structuredClone(DEFAULT);
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
@@ -565,7 +572,7 @@ const A={
     const l=document.getElementById('pwv'); if(l)l.textContent=v+' kW'; },
   pwSet(v){
     v=+v;
-    if(v>S.charge.pileKw){ toast('不能超过桩的最大功率 '+S.charge.pileKw+' kW','err'); return; }
+    const pileKw=S.charge.pileKw||120; if(v>pileKw){ toast('不能超过桩的最大功率 '+pileKw+' kW','err'); return; }
     exec('charge.power.limit','正在调整充电功率…',()=>{
       S.charge.limitKw=v;
       if(S.charge.charging)S.charge.power=effChargeKw();
@@ -955,7 +962,7 @@ function chargeCurveKw(soc){
 function effChargeKw(){
   const ch=S.charge;
   if(!ch.plugged) return 0;
-  return Math.max(0,Math.min(ch.limitKw||60,ch.pileKw||120,chargeCurveKw(S.battery.soc)));
+  return Math.max(0,Math.min(ch.limitKw||100,ch.pileKw||120,chargeCurveKw(S.battery.soc)));
 }
 function chargeEtaMin(){
   const ch=S.charge,b=S.battery;
@@ -1196,6 +1203,7 @@ function viewControl(){
 
 function viewCharge(){
   const b=S.battery,ch=S.charge;
+  const pile=ch.pileKw||120, lim=ch.limitKw||100;
   const soc=b.soc, r=58, C=2*Math.PI*r;
   const eta=chargeEtaMin();
   const etaTxt=eta?('预计 '+(eta>=60?Math.floor(eta/60)+' 小时 '+(eta%60)+' 分钟':eta+' 分钟')+'充至 '+ch.limit+'%'):'';
@@ -1222,21 +1230,23 @@ function viewCharge(){
     <div class="card-h"><span class="t">充电</span>
       <span class="chip ${ch.charging?'on':''}">${ch.plugged?(ch.charging?'充电中 '+ch.power+' kW':'已插枪 · 未充电'):'未连接充电枪'}</span></div>
     <div class="row" style="padding-top:0">
-      <div class="grow"><div class="t2">${ch.plugged?'直流快充 · 桩最大 '+ch.pileKw+' kW':'请连接充电枪后开始充电'}</div>
+      <div class="grow"><div class="t2">${ch.plugged?'直流快充 · 桩最大 '+(pile||120)+' kW':'请连接充电枪后开始充电'}</div>
         <div class="s2">${ch.charging?etaTxt:'本次已充入 '+ch.kwh+' kWh'}</div></div>
       <button class="btn ${ch.plugged?'':'dim'}" onclick="A.plug()">${ch.plugged?'拔枪':'插枪'}</button>
     </div>
     <canvas id="powerChart" style="width:100%;height:104px;display:block;margin:6px 0 2px"></canvas>
-    <div class="row" style="padding-top:0">
-      <span style="font-size:12px;color:var(--dim);width:64px">功率上限</span>
-      <input type="range" class="rng" min="20" max="120" step="5" value="${ch.limitKw}" style="--p:${(ch.limitKw-20)}%"
+    <div style="margin-top:6px">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px">
+        <span style="font-size:12px;color:var(--dim)">充电功率上限</span>
+        <span class="mono" id="pwv" style="font-size:15px;font-weight:600;color:var(--acc)">${lim} kW</span>
+      </div>
+      <input type="range" class="rng" min="20" max="120" step="5" value="${lim}" style="--p:${lim-20}%;margin-top:6px"
         oninput="A.pwLive(this)" onchange="A.pwSet(this.value)">
-      <span class="mono" id="pwv" style="width:56px;text-align:right">${ch.limitKw} kW</span>
+      <div class="seg" style="margin-top:8px">
+        ${[60,80,100,120].map(k=>`<button class="${lim===k?'on':''}" onclick="A.pwSet(${k})">${k}</button>`).join('')}
+      </div>
+      <p class="note" style="margin-top:8px">桩最大 ${pile||120} kW · 设定上限 ${lim} kW${ch.power?' · 当前 '+ch.power.toFixed(1)+' kW':''}，实际取三者最小值，80% 之后自然下降属正常。</p>
     </div>
-    <div class="seg">
-      ${[30,60,90,120].map(k=>`<button class="${ch.limitKw===k?'on':''}" onclick="A.pwSet(${k})">${k} kW</button>`).join('')}
-    </div>
-    <p class="note" style="margin-top:10px">实际功率取「桩最大 ${ch.pileKw} kW」「设定上限 ${ch.limitKw} kW」与电池当前可接受功率的最小值${ch.power?'，当前 '+ch.power.toFixed(1)+' kW':''}；接近上限或 80% 之后会自然下降，属正常。</p>
     <div class="grid2" style="margin-top:8px">
       <button class="btn ${ch.charging?'danger':'pri'}" onclick="A.chargeToggle()">${ch.charging?'停止充电':'开始充电'}</button>
       <button class="btn ${ch.preheat?'pri':''}" onclick="A.preheat()">电池预热</button>
@@ -1667,7 +1677,7 @@ function drawPower(){
   const {x,w,h}=setupCanvas(cv,104);
   const pad={l:26,r:8,t:10,b:24};
   const gw=w-pad.l-pad.r, gh=h-pad.t-pad.b;
-  const maxKw=120, ch=S.charge, cap=Math.min(ch.limitKw||60,ch.pileKw||120);
+  const maxKw=120, ch=S.charge, cap=Math.min(ch.limitKw||100,ch.pileKw||120);
   x.strokeStyle='rgba(255,255,255,.06)';x.lineWidth=1;x.font='9px monospace';x.fillStyle='#4f6570';
   for(let i=0;i<=3;i++){const y=pad.t+gh*i/3;x.beginPath();x.moveTo(pad.l,y);x.lineTo(w-pad.r,y);x.stroke();
     x.fillText(String(Math.round(maxKw-maxKw*i/3)), 2, y+3);}
