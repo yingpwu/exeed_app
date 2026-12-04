@@ -59,7 +59,34 @@ python tools\smoke.py
 
 一键场景：通勤出发、露营模式、洗车模式、接娃等候、车内小憩，每个场景批量下发一组指令。
 
+## 架构分层
+
+<img src="docs/images/architecture.png" width="100%">
+
+单文件里是一条**自下而上的四层调用链**，外加一个状态机兜住全部车况。依赖方向单向：视图只调动作，动作只走管道，管道只经适配层，适配层回写状态 —— 视图永远不直接发请求，动作永远不直接改 DOM。
+
+| 层 | 职责 | 关键实现 | 换掉它的代价 |
+| --- | --- | --- | --- |
+| ① 视图层 | 5 个 Tab + 顶部场景条，整块重渲染 | `viewHome()` … `viewSec()`，纯模板字符串 | — |
+| ② 动作层 | 语义动作，只决定做什么 | `A.lock()` / `A.winSet(i,v)` / `A.winAll(v)` / `A.climate()` / `A.charge()` / `A.key()` / `A.sentry()` / `A.sheet()` | 低 |
+| ③ 指令管道 | 加锁、乐观更新、失败回滚、提示、落库 | `exec(cmd,label,fn,okText)`，`exec.busy` 单指令互斥 | 低 |
+| ④ 适配层 | 唯一与车对接的地方，mock / http 双通道 | `CarAdapter.send(cmd,payload)` | 只改这一层即可接真车 |
+| ⑤ 状态层 | 全量车况单一来源 | `S = DEFAULT`，`save()` → `localStorage['exeed_app_v4']` | — |
+
+两个关键解耦点：
+
+- **换车厂只动 ④**。`http` 通道按 `docs/` 的异步指令模型发 `POST /vehicles/{vin}/commands`，拿 `commandId` 轮询结果；指令名点号式（`doors.lock`、`windows.set`、`climate.seat.set`），与 `CarAdapter.send` 严格对齐，视图零改动。
+- **批量必须合并成一条指令**。`exec.busy` 同一时刻只放行一条，连发 `A.winSet()` 四次只有第一条生效（四窗全关「只关一扇」就是这么来的）。四窗统一走 `window_set_all` / `A.winAll(v)`，一次写 `S.windows`。
+
+图上右侧是外围配套：`docs/` 提供 OpenAPI 契约（虚线箭头指向 `http` 通道），`tools/` 是截图、底图内联与回归的工程链。图由 [`tools/draw_arch.py`](tools/draw_arch.py) 生成（同时输出 SVG 源 `docs/images/architecture.svg` 与 2x PNG），改分层或加模块后重跑：
+
+```powershell
+python tools\draw_arch.py
+```
+
 ## 代码结构（单文件内分段）
+
+按上面的分层对应到 `exeed-app.html` 内部的段落顺序：
 
 1. `:root` 令牌 + 组件样式（卡片、开关、分段、滑块、标签栏、抽屉）
 2. `ICON` / `ic()`：内联 SVG 线性图标
