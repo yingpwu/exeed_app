@@ -189,7 +189,37 @@ def main():
         time.sleep(1.5)
         check("重新开启恢复规避", ev("hotAvoidStat().n") == 2)
 
-        total = 39
+        # --- 外观主题：深色 / 白天 / 自动配色 ---
+        check("默认主题为深色", ev("document.body.dataset.theme") == "dark",
+              ev("document.body.dataset.theme"))
+        ev("A.openSettings()")
+        time.sleep(0.4)
+        sheet = ev("document.getElementById('sheetBody').innerText") or ""
+        check("设置弹层含三套主题", all(k in sheet for k in ("深色", "白天", "自动配色")))
+        ev("A.closeSheet()")
+        ev("A.themeSet('light')")
+        time.sleep(0.5)
+        bg = ev("getComputedStyle(document.body).backgroundColor") or ""
+        lum = sum(int(x) for x in bg.replace("rgb(", "").replace(")", "").split(",")) / 3 if "rgb" in bg else 0
+        check("白天主题为浅底", ev("document.body.dataset.theme") == "light" and lum > 200, bg)
+        ev("A.themeSet('vivid')")
+        time.sleep(0.5)
+        acc = (ev("getComputedStyle(document.body).getPropertyValue('--acc')") or "").strip()
+        check("彩色主题自动配色", ev("document.body.dataset.theme") == "vivid"
+              and acc.startswith("hsl(") and acc != "#00e5c0", acc)
+        check("彩色主题有动态色相", str(ev("document.body.dataset.hue") or "").isdigit(),
+              ev("document.body.dataset.hue"))
+        cdp.call("Page.navigate", url="file:///" + APP.replace("\\", "/") + "#home")
+        time.sleep(1.4)
+        check("主题在重载后保持", ev("document.body.dataset.theme") == "vivid",
+              ev("document.body.dataset.theme"))
+        ev("A.themeSet('dark')")
+        time.sleep(0.4)
+        check("可切回深色", ev("document.body.dataset.theme") == "dark"
+              and (ev("getComputedStyle(document.body).getPropertyValue('--acc')") or "").strip() == "#00e5c0",
+              ev("getComputedStyle(document.body).getPropertyValue('--acc')"))
+
+        total = 46
         print("\n结果：%d 通过 / %d 失败" % (total - len(fails), len(fails)))
         sys.exit(1 if fails else 0)
     finally:

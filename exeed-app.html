@@ -20,6 +20,18 @@
   --acc:#00e5c0; --acc-soft:rgba(0,229,192,.13); --acc2:#3aa8ff;
   --warn:#ffb02e; --danger:#ff5d62; --r:20px;
   --mono:"SF Mono",ui-monospace,"JetBrains Mono",Consolas,monospace;
+  /* 主题派生令牌 */
+  --on-acc:#03231d; --on-acc-soft:rgba(3,34,29,.65);
+  --track:#111b23;
+  --card-a:#0e171e; --card-b:#0a1116;
+  --head-a:rgba(5,8,11,.94); --head-b:rgba(5,8,11,.62);
+  --tabbg:rgba(8,14,19,.9);
+  --sheet-a:#0f1a22; --sheet-b:#0a1015;
+  --act-a:rgba(255,255,255,.055); --act-b:rgba(255,255,255,.02);
+  --ghost:rgba(255,255,255,.03);
+  --mapline:rgba(255,255,255,.06); --mapsea:rgba(58,168,255,.10); --mapblk:rgba(255,255,255,.025);
+  --pin-fg:#e8f6f4; --pin-label:#a9c0cc;
+  --hero-hue:0deg;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--txt)}
@@ -42,7 +54,7 @@ input{font-family:inherit}
 /* ===== 顶栏 ===== */
 header{
   position:sticky;top:0;z-index:30;
-  background:linear-gradient(180deg,rgba(5,8,11,.94),rgba(5,8,11,.62));
+  background:linear-gradient(180deg,var(--head-a),var(--head-b));
   backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);
   border-bottom:1px solid var(--line);
 }
@@ -55,22 +67,22 @@ header{
 .hd-t2{font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dot{width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--acc);flex:0 0 auto}
 .ghost{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:var(--dim);
-  border:1px solid var(--line);background:rgba(255,255,255,.03)}
+  border:1px solid var(--line);background:var(--ghost)}
 .tabstrip{display:flex;align-items:center;gap:6px;padding:0 12px 10px}
 .strip{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;
   -webkit-mask-image:linear-gradient(90deg,#000 90%,rgba(0,0,0,.2));mask-image:linear-gradient(90deg,#000 90%,rgba(0,0,0,.2))}
 .strip::-webkit-scrollbar{display:none}
 .ts{padding:6px 12px;border-radius:99px;font-size:12px;color:var(--dim);white-space:nowrap;border:1px solid transparent;flex:0 0 auto}
-.ts.on{color:#03231d;background:var(--acc);font-weight:600;box-shadow:0 4px 18px rgba(0,229,192,.25)}
+.ts.on{color:var(--on-acc);background:var(--acc);font-weight:600;box-shadow:0 4px 18px color-mix(in srgb,var(--acc) 30%,transparent)}
 .ts.cfg{display:inline-flex;align-items:center;gap:4px;color:var(--dim);border:1px dashed var(--line2);
   padding-left:10px;padding-right:10px}
-.ts.cfg:active{color:var(--acc);border-color:rgba(0,229,192,.4)}
+.ts.cfg:active{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 40%,transparent)}
 
 /* ===== 布局块 ===== */
 .view{padding:16px 16px 8px;animation:fade .28s ease}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .card{
-  position:relative;background:linear-gradient(160deg,#0e171e 0%,#0a1116 100%);
+  position:relative;background:linear-gradient(160deg,var(--card-a) 0%,var(--card-b) 100%);
   border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px;overflow:hidden;
 }
 .card.tight{padding:14px}
@@ -82,7 +94,7 @@ header{
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.4px}
 .hr{height:1px;background:var(--line);margin:12px -16px}
 .row{display:flex;align-items:center;gap:12px;padding:11px 0}
-.row + .row{border-top:1px solid rgba(255,255,255,.05)}
+.row + .row{border-top:1px solid var(--line)}
 .row .grow{flex:1;min-width:0}
 .row > span{flex:0 0 auto;white-space:nowrap}
 .row .t2{font-size:13px}
@@ -91,24 +103,24 @@ header{
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:99px;font-size:11px;
   background:rgba(255,255,255,.05);color:var(--dim);border:1px solid var(--line)}
-.chip.on{background:var(--acc-soft);color:var(--acc);border-color:rgba(0,229,192,.3)}
+.chip.on{background:var(--acc-soft);color:var(--acc);border-color:color-mix(in srgb,var(--acc) 33%,transparent)}
 .chip.warn{background:rgba(255,176,46,.12);color:var(--warn);border-color:rgba(255,176,46,.28)}
 
 /* 操作按钮 */
 .act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
   padding:14px 6px;border-radius:16px;font-size:11.5px;color:#c9d7e0;
-  background:linear-gradient(170deg,rgba(255,255,255,.055),rgba(255,255,255,.02));
+  background:linear-gradient(170deg,var(--act-a),var(--act-b));
   border:1px solid var(--line);transition:.18s;position:relative;overflow:hidden}
 .act:active{transform:scale(.965)}
-.act.on{color:#04221d;background:linear-gradient(170deg,#00e5c0,#00c2a6);border-color:transparent;font-weight:700;
+.act.on{color:var(--on-acc);background:linear-gradient(170deg,var(--acc),color-mix(in srgb,var(--acc) 78%,#001a16));border-color:transparent;font-weight:700;
   box-shadow:0 12px 26px -14px rgba(0,229,192,.9)}
-.act.on svg{color:#04221d}
+.act.on svg{color:var(--on-acc)}
 .act.busy{opacity:.6}
 .act small{font-size:10px;color:var(--dim);font-weight:400}
-.act.on small{color:rgba(3,34,29,.65)}
+.act.on small{color:var(--on-acc-soft)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;border-radius:14px;
   font-size:13px;font-weight:600;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--txt)}
-.btn.pri{background:linear-gradient(160deg,#00e5c0,#00bfa4);color:#04221d;border-color:transparent;
+.btn.pri{background:linear-gradient(160deg,var(--acc),color-mix(in srgb,var(--acc) 80%,#001a16));color:var(--on-acc);border-color:transparent;
   box-shadow:0 12px 28px -16px rgba(0,229,192,.9)}
 .btn.wide{width:100%;padding:14px}
 .btn:active{transform:scale(.98)}
@@ -135,29 +147,29 @@ header{
 .sw{width:46px;height:27px;border-radius:99px;background:#26343d;position:relative;transition:.22s;flex:0 0 auto;
   border:1px solid rgba(255,255,255,.09)}
 .sw i{position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:#93a6b1;transition:.22s;box-shadow:0 1px 3px rgba(0,0,0,.5)}
-.sw.on{background:rgba(0,229,192,.3);border-color:rgba(0,229,192,.45)}
-.sw.on i{left:23px;background:var(--acc);box-shadow:0 0 12px rgba(0,229,192,.9)}
+.sw.on{background:color-mix(in srgb,var(--acc) 32%,transparent);border-color:color-mix(in srgb,var(--acc) 50%,transparent)}
+.sw.on i{left:23px;background:var(--acc);box-shadow:0 0 12px color-mix(in srgb,var(--acc) 75%,transparent)}
 .sw.sm{width:40px;height:23px}.sw.sm i{width:16px;height:16px}.sw.sm.on i{left:20px}
 
 /* 滑块 */
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:26px;background:transparent;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:99px;
-  background:linear-gradient(90deg,var(--acc) var(--p,50%),#1a242c var(--p,50%))}
+  background:linear-gradient(90deg,var(--acc) var(--p,50%),var(--track) var(--p,50%))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;
-  background:#fff;margin-top:-6px;box-shadow:0 0 0 4px rgba(0,229,192,.18),0 2px 8px rgba(0,0,0,.5)}
-input[type=range]::-moz-range-track{height:6px;border-radius:99px;background:#1a242c}
+  background:#fff;margin-top:-6px;box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 20%,transparent),0 2px 8px rgba(0,0,0,.28)}
+input[type=range]::-moz-range-track{height:6px;border-radius:99px;background:var(--track)}
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff}
 .rng{--p:50%}
 
 /* 分段 */
-.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--ghost);border:1px solid var(--line)}
 .seg button{flex:1;padding:8px 4px;border-radius:10px;font-size:12px;color:var(--dim);transition:.18s;white-space:nowrap}
-.seg button.on{background:rgba(0,229,192,.16);color:var(--acc);font-weight:600;box-shadow:inset 0 0 0 1px rgba(0,229,192,.3)}
+.seg button.on{background:var(--acc-soft);color:var(--acc);font-weight:600;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 35%,transparent)}
 
 /* 底部导航 */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40}
 .tabin{max-width:430px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr);
-  background:rgba(8,14,19,.9);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  background:var(--tabbg);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
   border-top:1px solid var(--line);padding:7px 4px calc(7px + env(safe-area-inset-bottom))}
 .tabin button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 0;color:var(--dim2);font-size:10px;
   position:relative;transition:.18s}
@@ -225,9 +237,9 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 #toasts{position:fixed;left:0;right:0;top:calc(64px + env(safe-area-inset-top));z-index:80;display:flex;
   flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 16px}
 .toast{max-width:400px;width:100%;display:flex;gap:9px;align-items:flex-start;padding:11px 13px;border-radius:14px;
-  background:rgba(16,26,34,.96);border:1px solid var(--line2);box-shadow:0 16px 40px -12px rgba(0,0,0,.9);
+  background:var(--panel2);border:1px solid var(--line2);box-shadow:0 16px 40px -12px rgba(0,0,0,.9);
   animation:tin .3s cubic-bezier(.2,.9,.3,1);font-size:12.5px}
-.toast.ok{border-color:rgba(0,229,192,.4)}
+.toast.ok{border-color:color-mix(in srgb,var(--acc) 40%,transparent)}
 .toast.err{border-color:rgba(255,93,98,.45)}
 .toast .ti{width:16px;height:16px;flex:0 0 auto;margin-top:1px;color:var(--acc)}
 .toast.err .ti{color:var(--danger)}
@@ -238,10 +250,10 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:95;transform:translateY(102%);transition:transform .32s cubic-bezier(.2,.9,.25,1);
   max-height:88dvh;display:flex;flex-direction:column}
 #sheet.on{transform:none}
-.sheet-in{max-width:430px;width:100%;margin:0 auto;background:linear-gradient(180deg,#0f1a22,#0a1015);
+.sheet-in{max-width:430px;width:100%;margin:0 auto;background:linear-gradient(180deg,var(--sheet-a),var(--sheet-b));
   border:1px solid var(--line2);border-bottom:0;border-radius:24px 24px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));
   max-height:88dvh;overflow-y:auto}
-.grab{width:38px;height:4px;border-radius:99px;background:#2b3942;margin:2px auto 14px}
+.grab{width:38px;height:4px;border-radius:99px;background:var(--line2);margin:2px auto 14px}
 .sheet-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .sheet-h .t{font-size:16px}
 
@@ -271,7 +283,7 @@ pre.map{font-family:var(--mono);font-size:10.5px;line-height:1.55;color:#8fb0bf;
 .kv b{font-weight:600;font-family:var(--mono);white-space:nowrap}
 
 /* ===== 驾驶报告 ===== */
-.stack{display:flex;height:10px;border-radius:99px;overflow:hidden;background:#111b23;margin:10px 0 9px}
+.stack{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--track);margin:10px 0 9px}
 .stack i{display:block;height:100%}
 .lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:10.5px;color:var(--dim)}
 .lg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
@@ -285,25 +297,110 @@ pre.map{font-family:var(--mono);font-size:10.5px;line-height:1.55;color:#8fb0bf;
     linear-gradient(180deg,#07111a,#060d13);}
 .hotmap{display:block;width:100%;height:auto}
 .mappill{position:absolute;left:10px;top:10px;padding:4px 9px;border-radius:99px;font-size:10px;
-  color:var(--acc);background:rgba(0,229,192,.1);border:1px solid rgba(0,229,192,.25);letter-spacing:.2px}
+  color:var(--acc);background:var(--acc-soft);border:1px solid color-mix(in srgb,var(--acc) 28%,transparent);letter-spacing:.2px}
 .bars{display:flex;align-items:flex-end;gap:6px;height:74px;margin:22px 0 20px}
 .bars .bcol{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative}
 .bars .bcol i{display:block;width:100%;border-radius:5px 5px 2px 2px;position:relative;
-  background:linear-gradient(180deg,rgba(0,229,192,.9),rgba(0,229,192,.10))}
+  background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 90%,transparent),color-mix(in srgb,var(--acc) 12%,transparent))}
 .bars .bcol.hot i{background:linear-gradient(180deg,#ffb02e,rgba(255,176,46,.10))}
 .bars .bcol i em{position:absolute;top:-14px;left:0;right:0;text-align:center;font-size:9px;font-style:normal;
   color:var(--dim);font-family:var(--mono)}
 .bars .bcol span{position:absolute;bottom:-16px;left:0;right:0;text-align:center;font-size:9.5px;color:var(--dim2)}
 .br{display:flex;align-items:center;gap:9px;padding:5px 0;font-size:11.5px}
 .br .n{width:62px;flex:0 0 auto;color:var(--dim)}
-.br .b{flex:1;height:7px;border-radius:99px;background:#111b23;overflow:hidden}
-.br .b i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#00e5c0,#3aa8ff)}
+.br .b{flex:1;height:7px;border-radius:99px;background:var(--track);overflow:hidden}
+.br .b i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc),var(--acc2))}
 .br .v{width:34px;flex:0 0 auto;text-align:right;font-family:var(--mono);font-size:11px}
 .route{display:flex;align-items:center;gap:10px;padding:11px 0}
-.route + .route{border-top:1px solid rgba(255,255,255,.05)}
+.route + .route{border-top:1px solid var(--line)}
 .route .rk{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;
   background:rgba(58,168,255,.12);color:var(--acc2)}
 .route:active{opacity:.7}
+/* =========================================================
+   主题：dark（默认）/ light（白天）/ vivid（自动配色）
+   ========================================================= */
+body[data-theme="light"]{
+  --bg:#eef3f6; --panel:#ffffff; --panel2:#f7fafb; --panel3:#e9f0f4;
+  --line:rgba(12,32,44,.09); --line2:rgba(12,32,44,.16);
+  --txt:#0d1c26; --dim:#5b7280; --dim2:#8ea1ac;
+  --acc:#00a389; --acc-soft:rgba(0,163,137,.12); --acc2:#2578d8;
+  --warn:#b87400; --danger:#d23a41;
+  --on-acc:#ffffff; --on-acc-soft:rgba(255,255,255,.82);
+  --track:#dde6eb;
+  --card-a:#ffffff; --card-b:#f6fafb;
+  --head-a:rgba(246,250,251,.96); --head-b:rgba(246,250,251,.72);
+  --tabbg:rgba(252,254,255,.92);
+  --sheet-a:#ffffff; --sheet-b:#f4f8fa;
+  --act-a:#ffffff; --act-b:#f2f7f9;
+  --ghost:rgba(12,32,44,.04);
+  --mapline:rgba(12,32,44,.12); --mapsea:rgba(37,120,216,.12); --mapblk:rgba(12,32,44,.045);
+  --pin-fg:#0b1a22; --pin-label:#5b7280;
+}
+body[data-theme="light"]::before{background:
+  radial-gradient(900px 520px at 50% -10%,rgba(0,190,160,.12),transparent 70%),
+  radial-gradient(700px 420px at 100% 18%,rgba(37,120,216,.10),transparent 70%),
+  linear-gradient(180deg,#f9fcfd,#e9f0f5 60%,#f4f8fa)}
+body[data-theme="light"] .card{box-shadow:0 16px 34px -30px rgba(13,28,38,.5)}
+body[data-theme="light"] .card.glow{border-color:color-mix(in srgb,var(--acc) 30%,transparent);
+  box-shadow:0 0 0 1px rgba(0,163,137,.05) inset,0 18px 40px -30px rgba(0,163,137,.5)}
+body[data-theme="light"] .act{color:#203a48}
+body[data-theme="light"] .lockbtn{color:var(--acc);background:rgba(0,163,137,.10);border-color:rgba(0,163,137,.45);
+  box-shadow:0 0 16px rgba(0,163,137,.18)}
+body[data-theme="light"] .lockbtn.un{color:var(--warn);background:rgba(184,116,0,.12);border-color:rgba(184,116,0,.5)}
+body[data-theme="light"] .carhero-img{mix-blend-mode:multiply;
+  filter:invert(1) hue-rotate(180deg) saturate(.8) contrast(1.06)}
+body[data-theme="light"] .carhero-dim{color:rgba(60,95,110,.62)}
+body[data-theme="light"] .carhero-badge{color:#9a6000;background:rgba(184,116,0,.10);border-color:rgba(184,116,0,.35)}
+body[data-theme="light"] .sw{background:#d5dfe5;border-color:rgba(12,32,44,.1)}
+body[data-theme="light"] .sw i{background:#fff;box-shadow:0 1px 3px rgba(13,28,38,.22)}
+body[data-theme="light"] .inp,body[data-theme="light"] .sel{background:#fff}
+body[data-theme="light"] .sel.sm{background-color:#fff}
+body[data-theme="light"] .sel option{background:#fff}
+body[data-theme="light"] #mask{background:rgba(10,22,30,.34)}
+body[data-theme="light"] .toast{box-shadow:0 16px 40px -20px rgba(13,28,38,.4)}
+body[data-theme="light"] .mapwrap{background:
+  radial-gradient(120% 90% at 85% 100%,rgba(37,120,216,.10),transparent 60%),
+  radial-gradient(90% 70% at 10% 0%,rgba(0,163,137,.08),transparent 60%),
+  linear-gradient(180deg,#f3f9fb,#e9f1f5)}
+body[data-theme="light"] .bars .bcol.hot i{background:linear-gradient(180deg,#d99411,rgba(184,116,0,.12))}
+body[data-theme="light"] .btn.danger{background:rgba(210,58,65,.08);border-color:rgba(210,58,65,.28);color:#b63136}
+body[data-theme="light"] #busy{background:rgba(255,255,255,.96);border-color:rgba(0,163,137,.35);box-shadow:0 20px 60px -24px rgba(13,28,38,.45)}
+
+/* vivid：底深、强调色由 JS 按电量与时间生成 */
+body[data-theme="vivid"]{
+  --bg:#080611; --card-a:#13111f; --card-b:#0a0813;
+  --head-a:rgba(8,6,17,.94); --head-b:rgba(8,6,17,.6);
+  --tabbg:rgba(10,8,18,.9); --sheet-a:#141120; --sheet-b:#0a0813;
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.15);
+  --txt:#f3eefc; --dim:#9b93b7; --dim2:#6c6588;
+  --track:#1b1730;
+  --on-acc:#0b0818; --on-acc-soft:rgba(11,8,24,.62);
+  --pin-fg:#ffffff; --pin-label:#b6abc9;
+  --mapline:rgba(255,255,255,.08); --mapsea:rgba(120,100,255,.14); --mapblk:rgba(255,255,255,.03);
+}
+body[data-theme="vivid"]::before{background:
+  radial-gradient(760px 520px at 12% -8%,var(--v1),transparent 68%),
+  radial-gradient(680px 460px at 96% 10%,var(--v2),transparent 70%),
+  radial-gradient(700px 520px at 46% 112%,var(--v3),transparent 72%),
+  linear-gradient(180deg,#0a0714,#07050f 60%,#0a0714)}
+body[data-theme="vivid"] .carhero-img{filter:hue-rotate(var(--hero-hue)) saturate(1.15)}
+body[data-theme="vivid"] .card.glow{border-color:color-mix(in srgb,var(--acc) 32%,transparent);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 8%,transparent) inset,0 18px 40px -26px color-mix(in srgb,var(--acc) 55%,transparent)}
+body[data-theme="vivid"] .mapwrap{background:
+  radial-gradient(120% 90% at 85% 100%,var(--v2),transparent 62%),
+  radial-gradient(90% 70% at 8% 0%,var(--v1),transparent 62%),
+  linear-gradient(180deg,#0c0918,#07050f)}
+
+/* 主题选择卡 */
+.themepick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tp{border-radius:14px;border:1px solid var(--line);background:var(--ghost);padding:10px 8px;text-align:center;transition:.18s}
+.tp.on{border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:var(--acc-soft)}
+.tp .sw-dot{height:34px;border-radius:10px;margin-bottom:7px;border:1px solid var(--line2)}
+.tp.dark .sw-dot{background:linear-gradient(150deg,#0b141b,#05080b 60%,#0a2a2a)}
+.tp.light .sw-dot{background:linear-gradient(150deg,#ffffff,#e7eff4 70%,#d8f0ea)}
+.tp.vivid .sw-dot{background:linear-gradient(120deg,#7c5cff,#ff5fa2 55%,#ffc94d)}
+.tp .nm{font-size:12px;font-weight:600}
+.tp .ds{font-size:9.5px;color:var(--dim2);margin-top:1px}
 </style>
 </head>
 <body>
@@ -426,6 +523,7 @@ const DEFAULT={
       {id:'h5',name:'人民路 · 加塞高发',type:'加塞',n:5,dist:7.8,on:true,avoid:false,x:280,y:52,detourKm:1.4,why:'早晚高峰并线频繁，跟车距离被压缩'}
     ],routePref:{avoidHot:true,baseKm:12.4,baseMin:26}}
   },
+  ui:{theme:'dark'},
   adapter:{mode:'mock',base:'https://api.example.com/v1'},
   /* 一键场景：可在「配置」里改名、加删动作、调顺序，存 localStorage */
   scenes:[
@@ -992,8 +1090,25 @@ const A={
   },
 
   /* --- 设置 --- */
+  themeSet(k){
+    if(!THEMES[k])return;
+    S.ui=S.ui||{}; S.ui.theme=k; save(); themeApply(); render();
+    document.querySelectorAll('#themePick .tp').forEach(x=>x.classList.toggle('on',x.dataset.th===k));
+    toast('外观主题：'+THEMES[k].name,'ok');
+  },
+
+  /* --- 设置 --- */
   openSettings(){
-    openSheet('设置 · 接口层',`
+    const th=(S.ui&&S.ui.theme)||'dark';
+    openSheet('设置',`
+      <div class="sub" style="margin:2px 0 8px">外观主题</div>
+      <div class="themepick" id="themePick">
+        <div class="tp dark ${th==='dark'?'on':''}" data-th="dark"><div class="sw-dot"></div><div class="nm">深色</div><div class="ds">深空黑</div></div>
+        <div class="tp light ${th==='light'?'on':''}" data-th="light"><div class="sw-dot"></div><div class="nm">白天</div><div class="ds">浅灰白</div></div>
+        <div class="tp vivid ${th==='vivid'?'on':''}" data-th="vivid"><div class="sw-dot"></div><div class="nm">自动配色</div><div class="ds">电量·时段</div></div>
+      </div>
+      <p class="note" style="margin:8px 0 18px">「自动配色」按当前电量与时段实时生成强调色，全站高亮、功率曲线与地图同步换色；主题随车机账号保存在本地。</p>
+
       <div class="row"><div class="grow"><div class="t2">车控通道</div><div class="s2">mock 走本地状态机，http 走真实网关</div></div>
         <div class="seg" style="width:150px" id="modeSeg">
           <button class="${S.adapter.mode==='mock'?'on':''}" data-m="mock">模拟</button>
@@ -1015,6 +1130,7 @@ const A={
       [...$('#modeSeg').children].forEach(x=>x.classList.toggle('on',x===b));
       S.adapter.mode=b.dataset.m; save(); toast('车控通道：'+(b.dataset.m==='mock'?'模拟':'HTTP 网关'),'ok');};
     $('#baseIn').onchange=e=>{S.adapter.base=e.target.value.trim();save();};
+    const tpA=document.getElementById('themePick'); if(tpA)tpA.onclick=ev=>{const c=ev.target.closest('.tp'); if(c)A.themeSet(c.dataset.th);};
   },
   closeSheet, resetAll, toast, confirmBox
 };
@@ -1780,36 +1896,36 @@ function viewReport(){
       <svg viewBox="0 0 340 196" class="hotmap" role="img" aria-label="介入热点地图">
         <defs>
           <linearGradient id="rt" x1="0" y1="1" x2="1" y2="0">
-            <stop offset="0" stop-color="#3aa8ff"/><stop offset="1" stop-color="#00e5c0"/></linearGradient>
-          <radialGradient id="glow"><stop offset="0" stop-color="#00e5c0" stop-opacity=".35"/><stop offset="1" stop-color="#00e5c0" stop-opacity="0"/></radialGradient>
+            <stop offset="0" stop-color="var(--acc2)"/><stop offset="1" stop-color="var(--acc)"/></linearGradient>
+          <radialGradient id="glow"><stop offset="0" stop-color="var(--acc)" stop-opacity=".35"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></radialGradient>
         </defs>
-        <path d="M340,118 L340,196 L188,196 Q244,158 340,118 Z" fill="rgba(58,168,255,.10)"/>
-        <g stroke="rgba(255,255,255,.05)" stroke-width="6">
+        <path d="M340,118 L340,196 L188,196 Q244,158 340,118 Z" fill="var(--mapsea)"/>
+        <g stroke="var(--mapline)" stroke-width="6">
           <line x1="0" y1="58" x2="340" y2="48"/><line x1="0" y1="104" x2="340" y2="96"/>
           <line x1="0" y1="152" x2="340" y2="146"/>
           <line x1="96" y1="20" x2="88" y2="196"/><line x1="214" y1="12" x2="206" y2="196"/>
           <line x1="266" y1="30" x2="258" y2="196"/>
         </g>
-        <g stroke="rgba(255,255,255,.08)" stroke-width="1" stroke-dasharray="3 5">
+        <g stroke="var(--line2)" stroke-width="1" stroke-dasharray="3 5">
           <line x1="0" y1="58" x2="340" y2="48"/><line x1="0" y1="104" x2="340" y2="96"/>
           <line x1="0" y1="152" x2="340" y2="146"/>
         </g>
-        <rect x="24" y="60" width="46" height="26" rx="4" fill="rgba(255,255,255,.025)"/>
-        <rect x="112" y="108" width="60" height="30" rx="4" fill="rgba(255,255,255,.025)"/>
-        <rect x="228" y="104" width="52" height="28" rx="4" fill="rgba(255,255,255,.025)"/>
-        <rect x="238" y="10" width="44" height="26" rx="4" fill="rgba(255,255,255,.025)"/>
-        <path d="${routePath}" fill="none" stroke="rgba(0,229,192,.18)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="24" y="60" width="46" height="26" rx="4" fill="var(--mapblk)"/>
+        <rect x="112" y="108" width="60" height="30" rx="4" fill="var(--mapblk)"/>
+        <rect x="228" y="104" width="52" height="28" rx="4" fill="var(--mapblk)"/>
+        <rect x="238" y="10" width="44" height="26" rx="4" fill="var(--mapblk)"/>
+        <path d="${routePath}" fill="none" stroke="var(--acc)" stroke-opacity=".18" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="${routePath}" fill="none" stroke="url(#rt)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="20" cy="180" r="14" fill="url(#glow)"/>
-        <circle cx="20" cy="180" r="4.5" fill="#3aa8ff"/>
-        <text x="20" y="196" fill="#7d97a5" font-size="8" text-anchor="middle">家</text>
+        <circle cx="20" cy="180" r="4.5" fill="var(--acc2)"/>
+        <text x="20" y="196" fill="var(--pin-label)" font-size="8" text-anchor="middle">家</text>
         <circle cx="318" cy="34" r="14" fill="url(#glow)"/>
-        <circle cx="318" cy="34" r="4.5" fill="#00e5c0"/>
-        <text x="318" y="24" fill="#7d97a5" font-size="8" text-anchor="middle">公司</text>
+        <circle cx="318" cy="34" r="4.5" fill="var(--acc)"/>
+        <text x="318" y="24" fill="var(--pin-label)" font-size="8" text-anchor="middle">公司</text>
         ${h.list.map(x=>{
-          const c=x.n>=4?'#ff6b70':x.n>=3?'#ffb02e':'#00e5c0';
+          const c=x.n>=4?'var(--danger)':x.n>=3?'var(--warn)':'var(--acc)';
           const dim=x.avoid&&st.on;
-          const col=dim?'#8b9aa4':c;
+          const col=dim?'var(--dim2)':c;
           return `<g onclick="A.hotSheet('${x.id}')" style="cursor:pointer">
             ${x.n>=4&&!dim?`<circle cx="${x.x}" cy="${x.y}" r="9" fill="none" stroke="${c}" stroke-opacity=".5">
               <animate attributeName="r" values="9;17;9" dur="2.6s" repeatCount="indefinite"/>
@@ -1869,13 +1985,47 @@ function setupCanvas(cv,h){
   const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
   return {x,w,h};
 }
-function drawPower(){
+/* ---- 主题系统：dark / light / vivid（自动配色） ---- */
+function cssv(n,fb){const v=getComputedStyle(document.body).getPropertyValue(n).trim();return v||fb||'';}
+function rgbOf(c){
+  const x=document.createElement('canvas').getContext('2d');
+  x.fillStyle='#000';x.fillStyle=c||'#00e5c0';
+  const s=String(x.fillStyle);
+  if(s.charAt(0)==='#')return [parseInt(s.substr(1,2),16),parseInt(s.substr(3,2),16),parseInt(s.substr(5,2),16)];
+  const m=s.match(/[\d.]+/g)||[0,0,0];return [Math.round(+m[0]),Math.round(+m[1]),Math.round(+m[2])];
+}
+const THEMES={dark:{name:'深色',meta:'#05080b'},light:{name:'白天',meta:'#eef3f6'},vivid:{name:'自动配色',meta:'#080611'}};
+const THEME_VARS=['--acc','--acc2','--acc-soft','--v1','--v2','--v3','--hero-hue'];
+function themeApply(){
+  const k=THEMES[S.ui&&S.ui.theme]?S.ui.theme:'dark';
+  const b=document.body, st=b.style;
+  b.dataset.theme=k;
+  if(k==='vivid'){
+    const soc=Math.max(0,Math.min(100,(S.battery&&S.battery.soc)||60));
+    const d=new Date(), tm=d.getHours()+d.getMinutes()/60;
+    const hue=Math.round((soc*2.6+tm*13+200)%360);
+    st.setProperty('--acc','hsl('+hue+' 92% 58%)');
+    st.setProperty('--acc2','hsl('+((hue+46)%360)+' 92% 64%)');
+    st.setProperty('--acc-soft','hsla('+hue+',92%,58%,.15)');
+    st.setProperty('--v1','hsla('+hue+',95%,60%,.20)');
+    st.setProperty('--v2','hsla('+((hue+72)%360)+',95%,62%,.18)');
+    st.setProperty('--v3','hsla('+((hue+300)%360)+',95%,60%,.16)');
+    st.setProperty('--hero-hue',(hue-168)+'deg');
+    b.dataset.hue=String(hue);
+  }else{
+    THEME_VARS.forEach(v=>st.removeProperty(v));
+    delete b.dataset.hue;
+  }
+  const m=document.querySelector('meta[name="theme-color"]');
+  if(m)m.setAttribute('content',(THEMES[k]||THEMES.dark).meta);
+}function drawPower(){
   const cv=document.getElementById('powerChart'); if(!cv)return;
   const {x,w,h}=setupCanvas(cv,104);
   const pad={l:26,r:8,t:10,b:24};
   const gw=w-pad.l-pad.r, gh=h-pad.t-pad.b;
   const maxKw=120, ch=S.charge, cap=Math.min(ch.limitKw||100,ch.pileKw||120);
-  x.strokeStyle='rgba(255,255,255,.06)';x.lineWidth=1;x.font='9px monospace';x.fillStyle='#4f6570';
+  const ACC=cssv('--acc','#00e5c0'), ACC2=cssv('--acc2','#3aa8ff'), DIM=cssv('--dim2','#4f6570'), GRID=cssv('--mapline','rgba(255,255,255,.06)'), A=rgbOf(ACC);
+  x.strokeStyle=GRID;x.lineWidth=1;x.font='9px monospace';x.fillStyle=DIM;
   for(let i=0;i<=3;i++){const y=pad.t+gh*i/3;x.beginPath();x.moveTo(pad.l,y);x.lineTo(w-pad.r,y);x.stroke();
     x.fillText(String(Math.round(maxKw-maxKw*i/3)), 2, y+3);}
   const pts=36;
@@ -1887,44 +2037,45 @@ function drawPower(){
   const X=i=>pad.l+gw*i/(pts-1), Y=v=>pad.t+gh*(1-v/maxKw);
   // 设定上限参考线
   const ly=Y(cap);
-  x.setLineDash([4,4]);x.strokeStyle='rgba(0,229,192,.4)';x.lineWidth=1;
+  x.setLineDash([4,4]);x.strokeStyle=ACC;x.globalAlpha=.42;x.lineWidth=1;
   x.beginPath();x.moveTo(pad.l,ly);x.lineTo(w-pad.r,ly);x.stroke();x.setLineDash([]);
-  x.fillStyle='rgba(0,229,192,.65)';x.fillText('上限 '+cap+' kW', pad.l+4, ly-4);
+  x.globalAlpha=.8;x.fillStyle=ACC;x.fillText('上限 '+cap+' kW', pad.l+4, ly-4);x.globalAlpha=1;
   // 区域
-  const g=x.createLinearGradient(0,pad.t,0,h);g.addColorStop(0,'rgba(0,229,192,.35)');g.addColorStop(1,'rgba(0,229,192,0)');
+  const g=x.createLinearGradient(0,pad.t,0,h);g.addColorStop(0,'rgba('+A[0]+','+A[1]+','+A[2]+',.34)');g.addColorStop(1,'rgba('+A[0]+','+A[1]+','+A[2]+',0)');
   x.beginPath();x.moveTo(X(0),Y(val(0)));
   for(let i=1;i<pts;i++)x.lineTo(X(i),Y(val(i)));
   x.lineTo(X(pts-1),h-pad.b);x.lineTo(X(0),h-pad.b);x.closePath();x.fillStyle=g;x.fill();
   // 线
   x.beginPath();x.moveTo(X(0),Y(val(0)));
   for(let i=1;i<pts;i++)x.lineTo(X(i),Y(val(i)));
-  x.strokeStyle=ch.charging?'#00e5c0':'#2c4450';x.lineWidth=1.8;x.lineJoin='round';x.stroke();
+  x.strokeStyle=ch.charging?ACC:DIM;x.lineWidth=1.8;x.lineJoin='round';x.stroke();
   // 末点
   if(ch.charging){const lx=X(pts-1),ly2=Y(val(pts-1));
-    x.beginPath();x.arc(lx,ly2,3,0,7);x.fillStyle='#00e5c0';x.fill();
-    x.beginPath();x.arc(lx,ly2,7,0,7);x.fillStyle='rgba(0,229,192,.2)';x.fill();}
-  x.fillStyle='#4f6570';x.font='9px monospace';
+    x.beginPath();x.arc(lx,ly2,3,0,7);x.fillStyle=ACC;x.fill();
+    x.beginPath();x.arc(lx,ly2,7,0,7);x.fillStyle='rgba('+A[0]+','+A[1]+','+A[2]+',.2)';x.fill();}
+  x.fillStyle=DIM;x.font='9px monospace';
   x.fillText(ch.charging?('充电中 · '+(ch.power||0).toFixed(1)+' kW'):(ch.plugged?'已插枪 · 等待启动':'未连接充电枪'),pad.l+4,h-6);
 }
 function drawWeek(){
   const cv=document.getElementById('weekChart'); if(!cv)return;
   const {x,w,h}=setupCanvas(cv,132);
   const vals=S.energy.week, labels=['一','二','三','四','五','六','日'];
+  const ACC=cssv('--acc','#00e5c0'),WARN=cssv('--warn','#ffb02e'),DM=cssv('--dim','#7d949f'),DIM2=cssv('--dim2','#4f6570'),A=rgbOf(ACC),B=rgbOf(WARN);
   const pad={l:6,r:6,t:16,b:20}, gw=w-pad.l-pad.r, gh=h-pad.t-pad.b;
   const max=Math.max(...vals)*1.25, bw=gw/vals.length*0.46;
   vals.forEach((v,i)=>{
     const cx=pad.l+gw*(i+0.5)/vals.length, bh=gh*v/max, y=pad.t+gh-bh;
     const g=x.createLinearGradient(0,y,0,y+bh);
     const hot=i===vals.indexOf(Math.max(...vals));
-    g.addColorStop(0,hot?'#ffb02e':'#00e5c0');g.addColorStop(1,hot?'rgba(255,176,46,.12)':'rgba(0,229,192,.10)');
+    g.addColorStop(0,hot?WARN:ACC);g.addColorStop(1,hot?'rgba('+B[0]+','+B[1]+','+B[2]+',.12)':'rgba('+A[0]+','+A[1]+','+A[2]+',.10)');
     x.fillStyle=g;
     const r=Math.min(6,bw/2);
     x.beginPath();x.moveTo(cx-bw/2,y+bh);x.lineTo(cx-bw/2,y+r);
     x.quadraticCurveTo(cx-bw/2,y,cx-bw/2+r,y);x.lineTo(cx+bw/2-r,y);
     x.quadraticCurveTo(cx+bw/2,y,cx+bw/2,y+r);x.lineTo(cx+bw/2,y+bh);x.closePath();x.fill();
-    x.fillStyle='#7d949f';x.font='9px monospace';x.textAlign='center';
+    x.fillStyle=DM;x.font='9px monospace';x.textAlign='center';
     x.fillText(v.toFixed(1),cx,y-5);
-    x.fillStyle='#4f6570';x.font='10px sans-serif';x.fillText(labels[i],cx,h-6);
+    x.fillStyle=DIM2;x.font='10px sans-serif';x.fillText(labels[i],cx,h-6);
     x.textAlign='start';
   });
 }
@@ -2050,6 +2201,7 @@ const TABS=[
   {v:'sec',n:'安防',i:'shield'}
 ];
 function render(){
+  themeApply();
   const v=S.view||'home';
   const map={home:viewHome,control:viewControl,charge:viewCharge,report:viewReport,key:viewKey,sec:viewSec};
   $('#view').innerHTML=(map[v]||viewHome)();

@@ -153,7 +153,7 @@ CARDS = [
     (260, 120, "指令命名约定", C2, ["doors.lock · windows.set", "adas.hotspot.set · nav.route", "sentry.set · vehicle.find", "与 CarAdapter.send 严格对齐"]),
     (404, 120, "并发与批量", C3, ["exec.busy 同时只放行一条", "四窗连发会被丢弃", "→ 批量 window_set_all", "A.winAll(v) 一次写四窗"]),
     (548, 130, "docs/ 接口契约", C4, ["OpenAPI 3.0.3 · 49 paths", "三段式鉴权 → controlTicket", "202 + commandId 轮询 20s", "统一响应包 + 错误码表"]),
-    (702, 120, "tools/ 工程链", C5, ["shot.py · 430×932@2x 截图", "build_hero.py · 底图内联", "smoke.py · 39 项回归"]),
+    (702, 120, "tools/ 工程链", C5, ["shot.py · 430×932@2x 截图 + 主题", "build_hero.py · 底图内联", "smoke.py · 46 项回归"]),
 ]
 for y, h, title, color, lines in CARDS:
     p.append(r(RX, y, RW, h, "#0C1218", "#1A2530", 12, ' stroke-dasharray="4 4"'))

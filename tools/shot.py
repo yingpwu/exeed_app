@@ -157,6 +157,37 @@ def main():
             with open(path, "wb") as f:
                 f.write(base64.b64decode(shot["data"]))
             print("saved", path)
+
+        # 主题：白天首页 / 自动配色报告 / 设置里的主题选择
+        for theme, key, idx, js, name in [
+            ("light", "home", None, "", "14-theme-light"),
+            ("vivid", "report", 5, "", "15-theme-vivid"),
+            ("light", "charge", None, "", "17-theme-light-charge"),
+            ("dark", "home", None, "A.openSettings()", "16-theme-settings"),
+        ]:
+            cdp.call("Page.navigate", url="about:blank")
+            time.sleep(0.3)
+            cdp.call("Page.navigate", url="file:///" + APP.replace("\\", "/") + "#" + key)
+            time.sleep(1.4)
+            cdp.call("Runtime.evaluate", expression="A.themeSet('%s')" % theme)
+            time.sleep(0.6)
+            if idx is not None:
+                cdp.call("Runtime.evaluate", expression=(
+                    "(()=>{const c=document.querySelectorAll('.view .card')[%d];"
+                    "window.scrollTo(0, c.offsetTop - 156);})()" % idx
+                ))
+            if js:
+                cdp.call("Runtime.evaluate", expression=js)
+            time.sleep(0.8)
+            cdp.call("Runtime.evaluate", expression=(
+                "(()=>{const t=document.getElementById('toasts'); if(t)t.innerHTML='';})()"
+            ))
+            time.sleep(0.2)
+            shot = cdp.call("Page.captureScreenshot", format="png", captureBeyondViewport=False)
+            path = os.path.join(OUT, name + ".png")
+            with open(path, "wb") as f:
+                f.write(base64.b64decode(shot["data"]))
+            print("saved", path)
     finally:
         proc.terminate()
         try:

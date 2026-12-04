@@ -274,6 +274,19 @@ const CarAdapter = {
 
 视图层（`viewHome / viewControl / ...`）不需要任何改动：所有按钮都已经走 `exec(cmd, ...)` → `CarAdapter.send`。
 
+### 9.1 外观主题（纯前端，不占接口）
+
+主题只存在客户端，不写服务端状态：`S.ui.theme ∈ {dark, light, vivid}`，落 `localStorage['exeed_app_v4']`，由 `themeApply()` 写到 `document.body.dataset.theme` 与 `meta[name=theme-color]`；`vivid` 的强调色按「电量 × 当前时间」在本地算出色相写入内联 CSS 变量，不发请求、不需要后端存偏好。
+
+如果后续要做「换手机也保持主题」，可以只在账号偏好里加一个可选字段（本文暂不占用接口）：
+
+```json
+// GET/PUT /users/me/preferences（未纳入本版 OpenAPI）
+{ "ui": { "theme": "dark" } }
+```
+
+其余视觉能力（功率曲线、热点地图、日/夜间配色）全部读 CSS 令牌，接入真实数据后无需改动。
+
 ## 10. 接口总览
 
 | 方法 | 路径 | 用途 | 文档 |

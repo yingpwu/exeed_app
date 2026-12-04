@@ -51,6 +51,24 @@
 | <img src="docs/images/12-hotmap.png" width="250"> | <img src="docs/images/13-route-pref.png" width="250"> |
 | 5 个热点叠加在通勤路线上，已规避段显示为灰点 + 绕行曲线，页脚同步 12.4 → 13.2 km / 28 min | 自动规避总开关、规避段数 / 绕行里程 / 耗时，逐段开关与「一键避让高风险」 |
 
+右上角齿轮里新增「外观主题」，三套主题在同一个单文件里，点一下即时生效并记在本机：
+
+| 白天 · 首页 | 自动配色 · 报告 | 设置 · 主题选择 |
+| --- | --- | --- |
+| <img src="docs/images/14-theme-light.png" width="250"> | <img src="docs/images/15-theme-vivid.png" width="250"> | <img src="docs/images/16-theme-settings.png" width="250"> |
+| 浅灰白底 + 纯白卡片 + 深青主色（#00a389），线稿车改用正片叠底 + 反相，浅底上也清晰 | 深底 + 按「电量 × 时段」实时算出的强调色，高亮、曲线、地图一起换色 | 三张主题卡即时切换，状态存 `localStorage` |
+
+- **深色（默认）**：深空黑 + 青绿，夜间与座舱屏同色系。
+- **白天**：浅灰白底，强光下车机不反光刺眼；主色换成更深的青，保证白底对比度。
+- **自动配色**：每次进入按当前电量与时间生成色相（`--acc` 由 JS 写进 `body.style`），所以早晚各一次上车颜色都不一样，切回深色或白天会清掉内联变量。
+
+三套主题共用一套 CSS 令牌（`--card-a/--card-b`、`--acc`、`--track`、`--mapline` …），切换只改 `body[data-theme]` 和几个派生变量，视图与动作层零改动；图表与地图 SVG 都从变量取色，换主题不用重画代码：
+
+| 白天 · 充电与能耗 |
+| --- |
+| <img src="docs/images/17-theme-light-charge.png" width="250"> |
+| 功率曲线、上限虚线、滑块轨道与 7 日柱全部读 `--acc` / `--track`，浅底自动变深青 |
+
 截图由 [`tools/shot.py`](tools/shot.py) 生成（CDP 设定 430×932@2x 视口，逐个 hash 路由抓取），页面改版后重跑即可刷新：
 
 ```powershell
@@ -68,7 +86,7 @@ python tools\build_hero.py
 
 `carHero()` 在底图上叠了四个透明热区（车窗、天窗、尾门、门锁），坐标用百分比定位，与底图比例解耦，换图只需微调 `left/top/width/height`。
 
-改完跑一遍冒烟检查（四窗全控、默认全关、热区无虚线框、车型文案），全绿再发布：
+改完跑一遍冒烟检查（46 项：四窗全控、场景配置、充电功率、热点地图与路线偏好、三套主题切换与持久化），全绿再发布：
 
 ```powershell
 python tools\smoke.py
@@ -118,7 +136,7 @@ python tools\draw_arch.py
 
 按上面的分层对应到 `exeed-app.html` 内部的段落顺序：
 
-1. `:root` 令牌 + 组件样式（卡片、开关、分段、滑块、标签栏、抽屉）
+1. `:root` 令牌 + 组件样式（卡片、开关、分段、滑块、标签栏、抽屉），`body[data-theme=light|vivid]` 两套主题覆盖块
 2. `ICON` / `ic()`：内联 SVG 线性图标
 3. `DEFAULT` / `S` / `save()`：车辆状态机，`localStorage` 持久化
 4. `CarAdapter.send(cmd, payload)`：**车控适配层**，`mock` 直接改本地状态，`http` 走真实网关
@@ -128,6 +146,7 @@ python tools\draw_arch.py
 8. `buildWeekPoster()`：周报 9:16 长图，Canvas 2D 逐块绘制（评分环、能耗堆叠、7 日柱、行为与智驾指标），导出 PNG 走 `A.shareWeek()`
 9. `applyScene(cfg)` / `sceneDesc(cfg)`：场景执行器与文案生成，`S.scenes` 里存 `{id,name,cfg}`，顶部场景条与配置弹层都读它
 10. `carHero()` / `drawCam()` / `drawPower()` / `drawWeek()`：实车线稿底图 + 热区、摄像头画面与图表，原生 Canvas/SVG
+11. `themeApply()` / `A.themeSet()` / `cssv()`：主题应用与切换，`S.ui.theme` 存 `dark|light|vivid`，vivid 时按电量与时间生成 `--acc` 等内联变量，Canvas 通过 `cssv()` 读色
 
 ## 接口文档
 
