@@ -1,0 +1,1514 @@
+openapi: 3.0.3
+info:
+  title: 星途智控 · 车主侧开放接口
+  version: 1.0.0
+  description: |
+    车主 App 的控车、充电、数字钥匙、安防接口契约。
+    写操作统一走异步指令模型：POST /commands 返回 commandId，通过轮询或 SSE 获取结果。
+    接口为项目设计稿，非车厂官方已公开 API。
+  contact:
+    name: ET5_APP
+servers:
+  - url: https://api.exeed-owner.example.com/v1
+    description: 生产
+  - url: https://api-staging.exeed-owner.example.com/v1
+    description: 预发
+
+tags:
+  - name: auth
+  - name: vehicle
+  - name: control
+  - name: charging
+  - name: energy
+  - name: key
+  - name: security
+  - name: message
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ==================== 鉴权 ====================
+  /auth/token:
+    post:
+      tags: [auth]
+      summary: 登录获取令牌
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [grantType, deviceId, appVersion]
+              properties:
+                grantType:
+                  type: string
+                  enum: [password, sms]
+                phone:
+                  type: string
+                password:
+                  type: string
+                smsCode:
+                  type: string
+                deviceId:
+                  type: string
+                deviceModel:
+                  type: string
+                appVersion:
+                  type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer, example: 0 }
+                  message: { type: string }
+                  data:
+                    $ref: '#/components/schemas/TokenPair'
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: 刷新令牌
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/TokenPair'
+
+  /auth/pin/verify:
+    post:
+      tags: [auth]
+      summary: 校验车控 PIN，换取车控票据
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pin, vin]
+              properties:
+                pin:
+                  type: string
+                  pattern: '^\d{6}$'
+                vin: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      controlTicket: { type: string }
+                      expiresIn: { type: integer, example: 600 }
+                      scope:
+                        type: array
+                        items: { type: string }
+        '423':
+          $ref: '#/components/responses/Error'
+
+  # ==================== 车辆 ====================
+  /vehicles:
+    get:
+      tags: [vehicle]
+      summary: 我的车辆列表
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Vehicle'
+                      total: { type: integer }
+
+  /vehicles/{vin}/status:
+    get:
+      tags: [vehicle]
+      summary: 整车状态
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: fields
+          in: query
+          schema: { type: string }
+          description: 逗号分隔，如 battery,doors,climate
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/VehicleState'
+
+  /vehicles/{vin}/health:
+    get:
+      tags: [vehicle]
+      summary: 车辆健康检查
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      score: { type: integer }
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            level: { type: string, enum: [info, warn, danger] }
+                            code: { type: string }
+                            message: { type: string }
+                            action: { type: string }
+                      nextServiceKm: { type: integer }
+                      nextServiceAt: { type: string, format: date }
+
+  /vehicles/{vin}/events/stream:
+    get:
+      tags: [vehicle]
+      summary: 状态与指令实时推送（SSE）
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: topics
+          in: query
+          schema: { type: string, default: 'state,command,alarm' }
+      responses:
+        '200':
+          description: text/event-stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  # ==================== 控车 ====================
+  /vehicles/{vin}/commands:
+    post:
+      tags: [control]
+      summary: 下发控车指令（异步）
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/ControlTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandRequest'
+      responses:
+        '202':
+          description: 已受理
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/CommandAccepted'
+        '400':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+    get:
+      tags: [control]
+      summary: 指令审计记录
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 200 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommandRecord'
+
+  /vehicles/{vin}/commands/{commandId}:
+    get:
+      tags: [control]
+      summary: 查询指令结果
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: commandId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/CommandResult'
+
+  /vehicles/{vin}/commands/batch:
+    post:
+      tags: [control]
+      summary: 批量指令（顺序执行）
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - $ref: '#/components/parameters/ControlTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [commands]
+              properties:
+                commands:
+                  type: array
+                  maxItems: 10
+                  items:
+                    $ref: '#/components/schemas/CommandRequest'
+                onError:
+                  type: string
+                  enum: [continue, abort]
+                  default: continue
+      responses:
+        '202':
+          description: 已受理
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      batchId: { type: string }
+                      commands:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            commandId: { type: string }
+
+  /vehicles/{vin}/scenes:
+    get:
+      tags: [control]
+      summary: 场景列表
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Scene'
+
+  /vehicles/{vin}/scenes/{sceneId}/execute:
+    post:
+      tags: [control]
+      summary: 执行场景
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: sceneId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/ControlTicket'
+      responses:
+        '202':
+          description: 已受理
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      batchId: { type: string }
+
+  # ==================== 充电与能耗 ====================
+  /vehicles/{vin}/charging:
+    get:
+      tags: [charging]
+      summary: 充电状态
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/ChargingState'
+
+  /vehicles/{vin}/charging/limit:
+    put:
+      tags: [charging]
+      summary: 设置充电上限
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - $ref: '#/components/parameters/ControlTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [limitPct]
+              properties:
+                limitPct:
+                  type: integer
+                  minimum: 50
+                  maximum: 100
+                  multipleOf: 5
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      limitPct: { type: integer }
+
+  /vehicles/{vin}/charging/schedule:
+    put:
+      tags: [charging]
+      summary: 预约充电
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - $ref: '#/components/parameters/ControlTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChargeSchedule'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/ChargeSchedule'
+
+  /vehicles/{vin}/energy/summary:
+    get:
+      tags: [energy]
+      summary: 能耗汇总
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: granularity
+          in: query
+          schema: { type: string, enum: [day, week, month], default: day }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/EnergySummary'
+
+  /vehicles/{vin}/battery/health:
+    get:
+      tags: [energy]
+      summary: 电池健康
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      sohPct: { type: number }
+                      cycles: { type: integer }
+                      cellDeltaC: { type: number }
+                      trend:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            month: { type: string }
+                            sohPct: { type: number }
+                      advice:
+                        type: array
+                        items: { type: string }
+
+  /vehicles/{vin}/trips:
+    get:
+      tags: [energy]
+      summary: 行程列表
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        tripId: { type: string }
+                        startedAt: { type: string, format: date-time }
+                        endedAt: { type: string, format: date-time }
+                        distanceKm: { type: number }
+                        durationMin: { type: integer }
+                        energyKwh: { type: number }
+                        consumption: { type: number }
+                        startAddress: { type: string }
+                        endAddress: { type: string }
+                        avgSpeedKph: { type: number }
+                        maxSpeedKph: { type: number }
+
+  /chargers/nearby:
+    get:
+      tags: [charging]
+      summary: 附近充电站
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema: { type: number }
+        - name: lng
+          in: query
+          required: true
+          schema: { type: number }
+        - name: radiusKm
+          in: query
+          schema: { type: number, default: 5 }
+        - name: onlyAvailable
+          in: query
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        address: { type: string }
+                        lat: { type: number }
+                        lng: { type: number }
+                        distanceKm: { type: number }
+                        operator: { type: string }
+                        powerKw: { type: number }
+                        total: { type: integer }
+                        available: { type: integer }
+                        pricePerKwh: { type: number }
+                        serviceFee: { type: number }
+
+  # ==================== 数字钥匙 ====================
+  /vehicles/{vin}/keys:
+    get:
+      tags: [key]
+      summary: 钥匙列表
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/KeyItem'
+                      slots:
+                        type: object
+                        properties:
+                          used: { type: integer }
+                          total: { type: integer }
+
+  /vehicles/{vin}/keys/shares:
+    post:
+      tags: [key]
+      summary: 创建分享钥匙
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - $ref: '#/components/parameters/ControlTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, permissions, validTo]
+              properties:
+                name: { type: string, maxLength: 12 }
+                permissions:
+                  type: array
+                  items:
+                    type: string
+                    enum: [lock, unlock, drive, trunk, climate, charge]
+                validFrom: { type: string, format: date-time }
+                validTo: { type: string, format: date-time }
+                maxUses: { type: integer, nullable: true }
+                requirePin: { type: boolean, default: true }
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      keyId: { type: string }
+                      code: { type: string, example: '488540' }
+                      expiresAt: { type: string, format: date-time }
+                      qrPayload: { type: string }
+                      shareUrl: { type: string, format: uri }
+
+  /vehicles/{vin}/keys/shares/{keyId}:
+    delete:
+      tags: [key]
+      summary: 撤销分享钥匙
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: keyId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: urgent
+          in: query
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/ControlTicket'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+
+  /vehicles/{vin}/keys/proximity:
+    put:
+      tags: [key]
+      summary: 设置靠近解锁 / 离车落锁
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - $ref: '#/components/parameters/ControlTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                proximityUnlock: { type: boolean }
+                awayLock: { type: boolean }
+                rangeM: { type: number, minimum: 0.5, maximum: 3 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+
+  /vehicles/{vin}/keys/logs:
+    get:
+      tags: [key]
+      summary: 钥匙使用记录
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        logId: { type: string }
+                        at: { type: string, format: date-time }
+                        keyId: { type: string }
+                        keyName: { type: string }
+                        transport:
+                          type: string
+                          enum: [ble, nfc, uwb, cloud, card]
+                        action: { type: string }
+                        result: { type: string, enum: [success, failed] }
+
+  # ==================== 安防 ====================
+  /vehicles/{vin}/security/sentry:
+    get:
+      tags: [security]
+      summary: 哨兵模式状态
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/SentryState'
+
+  /vehicles/{vin}/security/geofence:
+    get:
+      tags: [security]
+      summary: 读取电子围栏
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/Geofence'
+    put:
+      tags: [security]
+      summary: 设置电子围栏
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - $ref: '#/components/parameters/ControlTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Geofence'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/Geofence'
+
+  /vehicles/{vin}/security/events:
+    get:
+      tags: [security]
+      summary: 告警事件列表
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: level
+          in: query
+          schema: { type: string, enum: [low, mid, high] }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SecurityEvent'
+
+  /vehicles/{vin}/security/events/{eventId}/ack:
+    post:
+      tags: [security]
+      summary: 标记告警已读
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: eventId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+
+  /vehicles/{vin}/security/clips/{eventId}/url:
+    get:
+      tags: [security]
+      summary: 获取事件录像签名地址
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: eventId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      url: { type: string, format: uri }
+                      expiresAt: { type: string, format: date-time }
+
+  /vehicles/{vin}/security/cameras:
+    get:
+      tags: [security]
+      summary: 摄像头列表
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        online: { type: boolean }
+                        resolution: { type: string }
+                        fov: { type: string }
+
+  /vehicles/{vin}/security/cameras/{camId}/stream-token:
+    post:
+      tags: [security]
+      summary: 获取千里眼取流 token
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: camId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      token: { type: string }
+                      protocol: { type: string, enum: [webrtc, hls] }
+                      url: { type: string }
+                      hlsUrl: { type: string }
+                      expiresIn: { type: integer, example: 300 }
+                      maxDurationSec: { type: integer, example: 300 }
+        '409':
+          $ref: '#/components/responses/Error'
+
+  # ==================== 消息 ====================
+  /messages:
+    get:
+      tags: [message]
+      summary: 消息中心
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 30 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Message'
+                  unreadCount: { type: integer }
+
+  /messages/read:
+      post:
+        tags: [message]
+        summary: 批量标记已读
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ids:
+                    type: array
+                    items: { type: string }
+                  all: { type: boolean, default: false }
+        responses:
+          '200':
+            description: OK
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    code: { type: integer }
+                    data:
+                      type: object
+                      properties:
+                        unreadCount: { type: integer }
+
+  /push/subscriptions:
+    post:
+      tags: [message]
+      summary: 注册推送订阅
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId, platform, pushToken]
+              properties:
+                deviceId: { type: string }
+                platform:
+                  type: string
+                  enum: [ios, android, harmony]
+                pushToken: { type: string }
+                topics:
+                  type: array
+                  items:
+                    type: string
+                    enum: [alarm, command, charge, ota, security, key, service]
+                quietHours:
+                  type: object
+                  properties:
+                    enabled: { type: boolean }
+                    from: { type: string, example: '23:00' }
+                    to: { type: string, example: '07:00' }
+                    exceptLevels:
+                      type: array
+                      items: { type: string, enum: [low, mid, high] }
+      responses:
+        '201':
+          description: 已注册
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+
+  /push/subscriptions/{deviceId}:
+    delete:
+      tags: [message]
+      summary: 注销推送订阅
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+
+components:
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Vin:
+      name: vin
+      in: path
+      required: true
+      schema: { type: string }
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      schema: { type: string }
+      description: ULID，作为幂等键，24h 内重复返回同一 commandId
+    ControlTicket:
+      name: X-Control-Ticket
+      in: header
+      required: true
+      schema: { type: string }
+
+  responses:
+    Error:
+      description: 业务错误
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+
+    TokenPair:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        expiresIn: { type: integer, example: 7200 }
+        refreshExpiresIn: { type: integer, example: 2592000 }
+        userId: { type: string }
+        needPinSetup: { type: boolean }
+
+    Vehicle:
+      type: object
+      properties:
+        vin: { type: string }
+        plateNo: { type: string }
+        brand: { type: string }
+        series: { type: string }
+        trim: { type: string }
+        modelYear: { type: integer }
+        powerType: { type: string, enum: [BEV, EREV, ICE] }
+        color: { type: string }
+        nickname: { type: string }
+        role: { type: string, enum: [owner, admin, driver, viewer] }
+        online: { type: boolean }
+        boundAt: { type: string, format: date-time }
+        coverUrl: { type: string, format: uri }
+
+    Battery:
+      type: object
+      properties:
+        soc: { type: integer, minimum: 0, maximum: 100 }
+        rangeEvKm: { type: integer }
+        rangeTotalKm: { type: integer }
+        fuelPct: { type: integer, nullable: true }
+        sohPct: { type: number }
+        cycles: { type: integer }
+        cellDeltaC: { type: number }
+        voltage12v: { type: number }
+        tempC: { type: number }
+
+    Doors:
+      type: object
+      properties:
+        locked: { type: boolean }
+        childLock: { type: boolean }
+        frontLeft: { $ref: '#/components/schemas/DoorState' }
+        frontRight: { $ref: '#/components/schemas/DoorState' }
+        rearLeft: { $ref: '#/components/schemas/DoorState' }
+        rearRight: { $ref: '#/components/schemas/DoorState' }
+        trunk: { $ref: '#/components/schemas/DoorState' }
+        hood: { $ref: '#/components/schemas/DoorState' }
+
+    DoorState:
+      type: string
+      enum: [closed, open]
+
+    Climate:
+      type: object
+      properties:
+        on: { type: boolean }
+        targetTempC: { type: number, minimum: 16, maximum: 32 }
+        fanLevel: { type: integer, minimum: 1, maximum: 7 }
+        mode: { type: string, enum: [face, feet, faceFeet, defrost] }
+        defrost: { type: boolean }
+        recirculation: { type: boolean }
+        seatHeatDriver: { type: integer, minimum: 0, maximum: 3 }
+        seatVentDriver: { type: integer, minimum: 0, maximum: 3 }
+        seatHeatPassenger: { type: integer, minimum: 0, maximum: 3 }
+        seatVentPassenger: { type: integer, minimum: 0, maximum: 3 }
+        wheelHeat: { type: boolean }
+        cabinTempC: { type: number }
+        outsideTempC: { type: number }
+
+    VehicleState:
+      type: object
+      properties:
+        vin: { type: string }
+        online: { type: boolean }
+        lastSeenAt: { type: string, format: date-time }
+        powerMode: { type: string, enum: [off, acc, on, ready, charging] }
+        gear: { type: string, enum: [P, R, N, D] }
+        speedKph: { type: integer }
+        odometerKm: { type: integer }
+        battery: { $ref: '#/components/schemas/Battery' }
+        doors: { $ref: '#/components/schemas/Doors' }
+        windows:
+          type: object
+          properties:
+            frontLeft: { type: integer }
+            frontRight: { type: integer }
+            rearLeft: { type: integer }
+            rearRight: { type: integer }
+        sunroof:
+          type: object
+          properties:
+            openPct: { type: integer }
+            shadePct: { type: integer }
+        climate: { $ref: '#/components/schemas/Climate' }
+        tires:
+          type: object
+          properties:
+            unit: { type: string, enum: [bar, psi, kpa] }
+            fl: { type: number }
+            fr: { type: number }
+            rl: { type: number }
+            rr: { type: number }
+            warning: { type: boolean }
+            warningWheel: { type: string, nullable: true }
+        charging: { $ref: '#/components/schemas/ChargingState' }
+        location:
+          type: object
+          properties:
+            lat: { type: number }
+            lng: { type: number }
+            heading: { type: number }
+            accuracyM: { type: number }
+            address: { type: string }
+            parkingSpot: { type: string, nullable: true }
+            updatedAt: { type: string, format: date-time }
+        security:
+          type: object
+          properties:
+            sentryOn: { type: boolean }
+            sentrySensitivity: { type: integer, minimum: 1, maximum: 3 }
+            geofence: { $ref: '#/components/schemas/Geofence' }
+            alarmActive: { type: boolean }
+        key:
+          type: object
+          properties:
+            bleConnected: { type: boolean }
+            rssi: { type: integer }
+            proximityUnlock: { type: boolean }
+            awayLock: { type: boolean }
+            proximityRangeM: { type: number }
+        capabilities:
+          type: array
+          items: { type: string }
+        updatedAt: { type: string, format: date-time }
+
+    ChargingState:
+      type: object
+      properties:
+        plugged: { type: boolean }
+        gunLocked: { type: boolean }
+        charging: { type: boolean }
+        powerKw: { type: number }
+        chargeType: { type: string, enum: [ac, dc] }
+        soc: { type: integer }
+        limitPct: { type: integer }
+        sessionKwh: { type: number }
+        sessionStartAt: { type: string, format: date-time }
+        remainMinutes: { type: integer, nullable: true }
+        etaFullAt: { type: string, format: date-time, nullable: true }
+        batteryTempC: { type: number }
+        schedule: { $ref: '#/components/schemas/ChargeSchedule' }
+        batteryPreheat: { type: boolean }
+        curve:
+          type: array
+          items:
+            type: object
+            properties:
+              ts: { type: integer }
+              soc: { type: integer }
+              powerKw: { type: number }
+
+    ChargeSchedule:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        startTime: { type: string, example: '23:30' }
+        endTime: { type: string, example: '07:00' }
+        repeat: { type: string, enum: [daily, weekday, once] }
+        readyByTime: { type: string, nullable: true, example: '07:30' }
+
+    EnergySummary:
+      type: object
+      properties:
+        totals:
+          type: object
+          properties:
+            distanceKm: { type: number }
+            energyKwh: { type: number }
+            consumption: { type: number }
+            cost: { type: number }
+            costPerKm: { type: number }
+            savedVsFuel: { type: number }
+        buckets:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string }
+              distanceKm: { type: number }
+              energyKwh: { type: number }
+              consumption: { type: number }
+              cost: { type: number }
+        breakdown:
+          type: object
+          properties:
+            driving: { type: number }
+            climate: { type: number }
+            sentry: { type: number }
+            other: { type: number }
+
+    KeyItem:
+      type: object
+      properties:
+        keyId: { type: string }
+        type: { type: string, enum: [owner, share, valet, card] }
+        name: { type: string }
+        status: { type: string, enum: [active, expired, revoked, pending] }
+        permissions:
+          type: array
+          items: { type: string }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time, nullable: true }
+        maxUses: { type: integer, nullable: true }
+        usedCount: { type: integer }
+        transport:
+          type: array
+          items: { type: string }
+
+    SentryState:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        sensitivity: { type: integer, minimum: 1, maximum: 3 }
+        recordBefore: { type: integer }
+        recordAfter: { type: integer }
+        powerDrawKwhPerDay: { type: number }
+        minSoc: { type: integer }
+        activeNow: { type: boolean }
+        disabledReason:
+          type: string
+          nullable: true
+          enum: [lowSoc, notParked, cameraFault, userOff]
+
+    Geofence:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        center:
+          type: object
+          properties:
+            lat: { type: number }
+            lng: { type: number }
+        radiusM: { type: integer, minimum: 100, maximum: 2000 }
+        name: { type: string }
+        notifyOn:
+          type: array
+          items: { type: string, enum: [exit, enter] }
+
+    SecurityEvent:
+      type: object
+      properties:
+        eventId: { type: string }
+        type: { type: string }
+        level: { type: string, enum: [low, mid, high] }
+        at: { type: string, format: date-time }
+        description: { type: string }
+        location:
+          type: object
+          properties:
+            lat: { type: number }
+            lng: { type: number }
+            address: { type: string }
+        clip:
+          type: object
+          nullable: true
+          properties:
+            url: { type: string, format: uri }
+            durationSec: { type: integer }
+            expiresAt: { type: string, format: date-time }
+        snapshotUrl: { type: string, format: uri }
+        acknowledged: { type: boolean }
+
+    Message:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string }
+        level: { type: string, enum: [low, mid, high] }
+        title: { type: string }
+        body: { type: string }
+        read: { type: boolean }
+        at: { type: string, format: date-time }
+        deeplink: { type: string }
+
+    Scene:
+      type: object
+      properties:
+        sceneId: { type: string, enum: [commute, camp, wash, pickup, nap] }
+        name: { type: string }
+        custom: { type: boolean }
+        steps:
+          type: array
+          items:
+            type: object
+            properties:
+              cmd: { type: string }
+              params: { type: object }
+
+    CommandRequest:
+      type: object
+      required: [cmd]
+      properties:
+        cmd:
+          type: string
+          description: 指令名，见 docs/02-control.md
+          enum:
+            - doors.lock
+            - doors.unlock
+            - doors.childLock.set
+            - trunk.open
+            - trunk.close
+            - windows.set
+            - windows.vent
+            - sunroof.set
+            - sunshade.set
+            - climate.on
+            - climate.off
+            - climate.set
+            - climate.defrost
+            - climate.seat.set
+            - climate.wheelHeat.set
+            - climate.quickCool
+            - climate.recirculation.set
+            - light.flash
+            - horn.honk
+            - vehicle.find
+            - mirror.fold
+            - vehicle.remoteStart
+            - vehicle.remoteStop
+            - charge.start
+            - charge.stop
+            - charge.limit.set
+            - charge.schedule.set
+            - battery.preheat
+            - sentry.set
+            - geofence.set
+            - key.proximity.set
+            - key.awayLock.set
+        params:
+          type: object
+          additionalProperties: true
+        timeoutMs: { type: integer, default: 20000, maximum: 30000 }
+        dryRun: { type: boolean, default: false }
+
+    CommandAccepted:
+      type: object
+      properties:
+        commandId: { type: string }
+        status: { type: string, enum: [accepted] }
+        acceptedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+
+    CommandResult:
+      type: object
+      properties:
+        commandId: { type: string }
+        cmd: { type: string }
+        status:
+          type: string
+          enum: [accepted, sent, succeeded, failed, timeout]
+        latencyMs: { type: integer }
+        finishedAt: { type: string, format: date-time }
+        statePatch:
+          type: object
+          additionalProperties: true
+          description: '扁平路径补丁，如 {"doors.locked": false}'
+        error:
+          $ref: '#/components/schemas/Error'
+
+    CommandRecord:
+      type: object
+      properties:
+        commandId: { type: string }
+        cmd: { type: string }
+        status: { type: string }
+        latencyMs: { type: integer }
+        createdAt: { type: string, format: date-time }
+        operator:
+          type: object
+          properties:
+            userId: { type: string }
+            name: { type: string }
+            source: { type: string, enum: [app, key, schedule, api] }
+
+    Error:
+      type: object
+      properties:
+        code: { type: integer, example: 40902 }
+        message: { type: string, example: 车辆行驶中，暂不能执行该操作 }
+        detail: { type: string, nullable: true }
+        requestId: { type: string }
+        field: { type: string, nullable: true }

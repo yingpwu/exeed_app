@@ -1,0 +1,87 @@
+"""对 exeed-app.html 做无头冒烟检查：车窗全控、默认状态、热区样式、车型文案。
+
+依赖同 tools/shot.py（websocket-client + 本机 Chrome）。
+用法：python tools/smoke.py    退出码 0 = 全部通过
+"""
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shot  # noqa: E402
+
+shot.PORT = 9334  # 避免和截图脚本抢端口
+from shot import CDP, APP, CHROME, wait_port  # noqa: E402
+
+
+def main():
+    profile = tempfile.mkdtemp(prefix="smokeprof_")
+    proc = subprocess.Popen(
+        [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
+         "--no-first-run", f"--remote-debugging-port={shot.PORT}",
+         f"--user-data-dir={profile}", "about:blank"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    try:
+        wait_port()
+        cdp = CDP(shot.new_tab())
+        cdp.call("Page.enable")
+        cdp.call("Runtime.enable")
+        cdp.call("Emulation.setDeviceMetricsOverride", width=430, height=932,
+                 deviceScaleFactor=1, mobile=True)
+        cdp.call("Page.navigate", url="file:///" + APP.replace("\\", "/") + "#home")
+        time.sleep(1.6)
+
+        def ev(expr):
+            r = cdp.call("Runtime.evaluate", expression=expr, returnByValue=True, awaitPromise=True)
+            return r.get("result", {}).get("value")
+
+        fails = []
+
+        def check(name, ok, extra=""):
+            print(("PASS " if ok else "FAIL ") + name + ("" if ok else "  -> " + str(extra)))
+            if not ok:
+                fails.append(name)
+
+        check("winAll 存在", ev("typeof A.winAll==='function'"))
+        check("默认四窗全关", ev("JSON.stringify(S.windows)==='[0,0,0,0]'"),
+              ev("JSON.stringify(S.windows)"))
+
+        for val, label in ((100, "四窗全开"), (10, "留缝 10%"), (0, "四窗全关")):
+            ev("A.winAll(%d)" % val)
+            time.sleep(1.4)
+            expect = "[%d,%d,%d,%d]" % ((val,) * 4)
+            check(label + "生效", ev("JSON.stringify(S.windows)==='%s'" % expect),
+                  ev("JSON.stringify(S.windows)"))
+
+        ev("A.winSheet()")
+        time.sleep(0.3)
+        labels = ev("[...document.querySelectorAll('#sheetBody .btn')].map(b=>b.textContent).join('|')")
+        check("弹层含三个全控按钮",
+              bool(labels) and "全部关闭" in labels and "留缝 10%" in labels and "全部打开" in labels,
+              labels)
+
+        check("热区无边框", ev("getComputedStyle(document.querySelector('.hot')).borderStyle") == "none",
+              ev("getComputedStyle(document.querySelector('.hot')).borderStyle"))
+
+        cdp.call("Page.navigate", url="file:///" + APP.replace("\\", "/") + "#key")
+        time.sleep(1.2)
+        txt = ev("document.body.innerText") or ""
+        check("钥匙页车型文案", "增程 1.5T 后驱" in txt)
+        check("旧文案已移除", "增程 Max 四驱" not in txt)
+
+        total = 9
+        print("\n结果：%d 通过 / %d 失败" % (total - len(fails), len(fails)))
+        sys.exit(1 if fails else 0)
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=8)
+        except Exception:
+            proc.kill()
+
+
+if __name__ == "__main__":
+    main()

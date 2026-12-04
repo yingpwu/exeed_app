@@ -1,0 +1,147 @@
+# 星途智控 · EXEED Control（重做版 App 原型）
+
+**v0.1** · Powered by **yingpwu**
+
+单文件手机端网页 App（PWA），从零重做星途官方 App 的控车部分，补齐官方 App 没做透的远程控车、能耗与充电、数字钥匙、安防四块能力。
+
+- 入口文件：`exeed-app.html`（自包含，无外部依赖，可离线打开）
+- 演示数据：全部本地模拟，指令带 0.4–0.9s 模拟时延
+- 设计：深色科技风，430px 移动端布局，适配安全区
+- 深链：`exeed-app.html#home|#control|#charge|#key|#sec` 直达对应 Tab
+
+## 功能预览
+
+下图为 430×932 真机视口实拍（无头 Chrome 渲染真实页面，非设计稿占位图）。
+
+| 首页 | 控车 | 充电与能耗 |
+| --- | --- | --- |
+| <img src="docs/images/01-home.png" width="250"> | <img src="docs/images/02-control.png" width="250"> | <img src="docs/images/03-charge.png" width="250"> |
+| 续航与实车线稿车况图（ET5 真车侧视转成青色线稿），点车窗/天窗/尾门/门锁直接操作，下接快捷四键、千里眼预览、今日用车 | 门锁与儿童锁、四窗 + 天窗无级开度、尾门、空调 16–32℃/7 档风量/吹面吹脚除霜、主副驾冷暖座椅、方向盘加热、寻车 | 电量环与三项续航、插枪与启停、功率曲线、充电上限、预约充电、电池预热、能耗周报与每公里成本 |
+
+| 数字钥匙 | 安防中心 | 页脚版本信息 |
+| --- | --- | --- |
+| <img src="docs/images/04-key.png" width="250"> | <img src="docs/images/05-security.png" width="250"> | <img src="docs/images/06-footer.png" width="250"> |
+| 蓝牙/UWB 钥匙卡、靠近解锁与离车落锁、感应距离、临时钥匙分享（权限 + 有效期 + 口令 + 二维码）、授权列表与使用记录 | 四路千里眼、哨兵模式三档灵敏度、事件模拟、电子围栏半径、告警时间线 | 页面底部固定展示 `v0.1` 与 Powered by yingpwu |
+
+截图由 [`tools/shot.py`](tools/shot.py) 生成（CDP 设定 430×932@2x 视口，逐个 hash 路由抓取），页面改版后重跑即可刷新：
+
+```powershell
+python -m pip install websocket-client
+python tools\shot.py
+```
+
+首页车辆图不是矢量绘制，而是把 ET5 真车侧视图转成同风格青色线稿（`assets/et5-hero.png` 为源图，`assets/et5-hero-lossy.webp` 为 54 KB 内联版）。底图以 `data:` URI 内联进 `ET5_HERO` 常量，页面用 `mix-blend-mode:screen` 让纯黑背景透出卡片底色，因此仍是单文件、可离线。换底图后重跑：
+
+```powershell
+python tools\build_hero.py
+```
+
+`carHero()` 在底图上叠了四个透明热区（车窗、天窗、尾门、门锁），坐标用百分比定位，与底图比例解耦，换图只需微调 `left/top/width/height`。
+
+## 功能结构
+
+底部 5 个 Tab + 顶部「一键场景」快捷条。
+
+| 模块 | 内容 |
+| --- | --- |
+| 首页 | 续航/电量、ET5 实车线稿车况图（点车窗、天窗、后备箱、门锁直接操作）、四键快捷操作、千里眼预览、今日用车、最近动态 |
+| 控车 | 门锁与儿童锁、四窗 + 天窗无级开度、后备箱（二次确认）、空调（16–32℃ / 7 档风量 / 吹面吹脚除霜 / 一键降温）、主副驾座椅三档冷暖、方向盘加热、闪灯鸣笛寻车 |
+| 充电 | 电量环、插枪与启停、实时功率曲线、充电上限、预约充电（时间 + 重复规则）、电池预热、能耗周报、每公里成本、SOH 与循环次数 |
+| 钥匙 | 蓝牙/UWB 数字钥匙卡、靠近解锁、离车落锁、感应距离、临时钥匙分享（权限 + 有效期 + 6 位口令 + 二维码）、授权列表与使用记录 |
+| 安防 | 四路千里眼看车、哨兵模式（三档灵敏度）、事件模拟（靠近/位移/震动）、电子围栏半径、告警时间线 |
+
+一键场景：通勤出发、露营模式、洗车模式、接娃等候、车内小憩，每个场景批量下发一组指令。
+
+## 代码结构（单文件内分段）
+
+1. `:root` 令牌 + 组件样式（卡片、开关、分段、滑块、标签栏、抽屉）
+2. `ICON` / `ic()`：内联 SVG 线性图标
+3. `DEFAULT` / `S` / `save()`：车辆状态机，`localStorage` 持久化
+4. `CarAdapter.send(cmd, payload)`：**车控适配层**，`mock` 直接改本地状态，`http` 走真实网关
+5. `exec(cmd,label,fn,okText)`：统一指令管道（忙碌遮罩 → 下发 → 状态回写 → 提示 → 落库）
+6. `A.*`：所有动作，视图里的 `onclick` 只调这一层
+7. `view*()`：五个视图，纯模板字符串渲染
+8. `carHero()` / `drawCam()` / `drawPower()` / `drawWeek()`：实车线稿底图 + 热区、摄像头画面与图表，原生 Canvas/SVG
+
+## 接口文档
+
+`docs/` 下是从鉴权到控车、充电、钥匙、安防、推送的完整接口契约（设计稿，非奇瑞/雄狮已公开 API，真机接入需与车厂对齐）。
+
+| 文件 | 内容 |
+| --- | --- |
+| [docs/README.md](docs/README.md) | 总览：环境域名、三段式鉴权、异步指令模型、统一响应包、错误码、限流、curl 快速上手 |
+| [docs/01-vehicle-status.md](docs/01-vehicle-status.md) | 车辆列表、整车状态全字段字典、状态新鲜度、SSE 实时通道、健康检查 |
+| [docs/02-control.md](docs/02-control.md) | 全部控车指令参数表、请求与回执示例、行驶中约束、批量指令、内置场景 |
+| [docs/03-charging-energy.md](docs/03-charging-energy.md) | 充电状态与曲线、启停/上限/预约/预热、能耗汇总、行程、电池健康、充电地图 |
+| [docs/04-digital-key.md](docs/04-digital-key.md) | 钥匙槽位与权限、分享与撤销、BLE GATT 握手、靠近解锁 RSSI 阈值、使用记录 |
+| [docs/05-security-camera.md](docs/05-security-camera.md) | 哨兵模式、电子围栏、告警事件、千里眼取流 token、抓拍与事件录像 |
+| [docs/06-push-events.md](docs/06-push-events.md) | 订阅模型、消息结构、事件类型全表、Webhook 签名校验、MQTT topic、推送策略、消息中心 |
+| [docs/openapi.yaml](docs/openapi.yaml) | OpenAPI 3.0.3 机器可读规范，35 条路径 / 37 个操作 / 21 个 schema |
+
+校验与预览：
+
+```powershell
+python -m pip install openapi-spec-validator pyyaml
+python -c "from openapi_spec_validator import validate; import yaml; validate(yaml.safe_load(open('docs/openapi.yaml',encoding='utf-8'))); print('ok')"
+# 本地起文档站（可选）
+npx @redocly/cli preview-docs docs/openapi.yaml
+```
+
+## 接入真实车辆
+
+右上角齿轮 → 车控通道切到 `HTTP`，填网关地址。
+
+> 下面这段是原型期的**单端点草案**（`POST {base}/vehicle/command`，一次性返回 state）。正式契约以 `docs/` 为准：拆成 `/auth/token` → `/auth/pin/verify` → `POST /vehicles/{vin}/commands` 异步指令 + `GET .../commands/{id}` 轮询，指令名改为点号式（`doors.lock`、`windows.set`、`climate.seat.set`…）。对接时在 `CarAdapter.send` 里把旧参数名映射成新指令即可，视图层不用动。
+
+对照关系：
+
+| 原型草案 cmd | docs 正式指令 |
+| --- | --- |
+| `lock` / `unlock` | `doors.lock` / `doors.unlock` |
+| `window_set` | `windows.set` |
+| `sunroof_set` | `sunroof.set` |
+| `trunk` | `trunk.open` / `trunk.close` |
+| `climate` / `climate_temp` / `climate_fan` / `climate_mode` | `climate.on` / `climate.off` / `climate.set` |
+| `seat_L` / `seat_R` | `climate.seat.set` |
+| `wheel_heat` / `defrost` / `quick_cool` | `climate.wheelHeat.set` / `climate.defrost` / `climate.quickCool` |
+| `light_flash` / `horn` / `find_car` | `light.flash` / `horn.honk` / `vehicle.find` |
+| `charge_start` / `charge_limit` / `charge_sched` | `charge.start` / `PUT /charging/limit` / `PUT /charging/schedule` |
+| `sentry` / `geofence` | `sentry.set` / `PUT /security/geofence` |
+| `key_prox` / `key_away` | `key.proximity.set` / `key.awayLock.set` |
+
+原型草案（保留作参考）：
+
+```
+POST {base}/vehicle/command
+{
+  "cmd": "lock | unlock | window_set | sunroof_set | trunk | climate | climate_temp
+        | climate_fan | climate_mode | seat_L | seat_R | wheel_heat | defrost
+        | quick_cool | light_flash | horn | find_car | charge_start | charge_limit
+        | charge_sched | sentry | geofence | key_prox | key_away",
+  "vin": "LVTDB21B5RD0****",
+  "payload": { "value": 0, "target": "FL" },
+  "ts": 1764800000,
+  "nonce": "a1b2c3"
+}
+→ { "ok": true, "state": { ...VehicleState }, "latency": 380 }
+```
+
+三种落地路径，按可行性排序：
+
+1. **车厂开放平台**：申请车主 API（奇瑞/雄狮），把返回状态映射进 `S`，`CarAdapter.send` 改成真实请求 —— 改动只在适配层，视图不动。
+2. **车机侧**：车机 ADB + 自建服务，App 通过内网穿透调用，能拿到更细的空调/座椅档位。
+3. **蓝牙直连**：手机 BLE 模拟数字钥匙，只能覆盖锁车、解锁、后备箱等基础指令，需要抓包逆向特征值。
+
+## 已知限制
+
+- 车辆数据、能耗、告警、摄像头画面均为本地模拟，千里眼是 Canvas 绘制的示意画面，接真实视频流需替换为 HLS / WebRTC 播放器。
+- PWA 安装（添加到桌面）需要 HTTPS 环境；本地 `file://` 打开只有页面功能，没有安装入口。
+- 场景编排为固定预设，暂不支持自定义组合。
+
+## 后续可做
+
+- 远程启动 / 增程器预热（带 10 分钟倒计时）
+- 家庭多账号与权限分级（管理员 / 仅查看 / 仅解锁）
+- 充电地图与沿途补能规划
+- OTA 升级包管理与版本回滚
+- 驾驶行为周报（急加速、急刹、能耗分布）

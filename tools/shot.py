@@ -1,0 +1,129 @@
+"""用无头 Chrome 按 430x932@2x 移动视口截取 App 各页面。
+
+依赖：websocket-client（pip install websocket-client）
+用法：python tools/shot.py
+输出：docs/images/01-home.png ... 05-security.png
+"""
+import base64
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+import websocket
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP = os.path.join(ROOT, "exeed-app.html")
+OUT = os.path.join(ROOT, "docs", "images")
+CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+PORT = 9333
+VIEWS = [
+    ("home", "01-home"),
+    ("control", "02-control"),
+    ("charge", "03-charge"),
+    ("key", "04-key"),
+    ("sec", "05-security"),
+]
+
+
+def wait_port(timeout=15):
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/version", timeout=1) as r:
+                return json.loads(r.read().decode())
+        except Exception:
+            time.sleep(0.3)
+    raise RuntimeError("Chrome 调试端口未就绪")
+
+
+def new_tab():
+    req = urllib.request.Request(f"http://127.0.0.1:{PORT}/json/new?about:blank", method="PUT")
+    with urllib.request.urlopen(req, timeout=5) as r:
+        return json.loads(r.read().decode())["webSocketDebuggerUrl"]
+
+
+class CDP:
+    def __init__(self, ws_url):
+        self.ws = websocket.create_connection(ws_url, timeout=30, suppress_origin=True)
+        self.i = 0
+
+    def call(self, method, **params):
+        self.i += 1
+        mid = self.i
+        self.ws.send(json.dumps({"id": mid, "method": method, "params": params}))
+        while True:
+            msg = json.loads(self.ws.recv())
+            if msg.get("id") == mid:
+                if "error" in msg:
+                    raise RuntimeError(f"{method}: {msg['error']}")
+                return msg.get("result", {})
+
+
+def main():
+    if not os.path.exists(CHROME):
+        sys.exit("未找到 Chrome")
+    os.makedirs(OUT, exist_ok=True)
+    profile = tempfile.mkdtemp(prefix="shotprof_")
+    proc = subprocess.Popen(
+        [
+            CHROME,
+            "--headless=new",
+            "--disable-gpu",
+            "--hide-scrollbars",
+            "--no-first-run",
+            "--no-default-browser-check",
+            f"--remote-debugging-port={PORT}",
+            f"--user-data-dir={profile}",
+            "about:blank",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        wait_port()
+        cdp = CDP(new_tab())
+        cdp.call("Page.enable")
+        cdp.call("Runtime.enable")
+        cdp.call(
+            "Emulation.setDeviceMetricsOverride",
+            width=430,
+            height=932,
+            deviceScaleFactor=2,
+            mobile=True,
+        )
+        for key, name in VIEWS:
+            url = "file:///" + APP.replace("\\", "/") + "#" + key
+            cdp.call("Page.navigate", url=url)
+            time.sleep(1.6)  # 等字体、Canvas、动画首帧稳定
+            shot = cdp.call("Page.captureScreenshot", format="png", captureBeyondViewport=False)
+            path = os.path.join(OUT, name + ".png")
+            with open(path, "wb") as f:
+                f.write(base64.b64decode(shot["data"]))
+            print("saved", path)
+
+        # 额外一张：首页滚到底，露出页脚（版本号 / Powered by）
+        cdp.call("Page.navigate", url="file:///" + APP.replace("\\", "/") + "#home")
+        time.sleep(1.2)
+        cdp.call("Runtime.evaluate", expression="window.scrollTo(0, document.body.scrollHeight)")
+        time.sleep(0.6)
+        shot = cdp.call("Page.captureScreenshot", format="png", captureBeyondViewport=False)
+        path = os.path.join(OUT, "06-footer.png")
+        with open(path, "wb") as f:
+            f.write(base64.b64decode(shot["data"]))
+        print("saved", path)
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=8)
+        except Exception:
+            proc.kill()
+        shutil.rmtree(profile, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()
