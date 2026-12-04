@@ -1022,6 +1022,49 @@ paths:
                         type: array
                         items: { type: string }
 
+  /vehicles/{vin}/reports/driving/weekly/poster:
+    get:
+      tags: [report]
+      summary: 周报分享长图（服务端渲染，可选）
+      description: 返回二进制图片。同一 weekStart + theme + ratio 结果稳定，可用 ETag 缓存；图上不含 VIN、手机号与精确位置。
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: weekStart
+          in: query
+          description: 周一日期，省略取最近一个已生成周报
+          schema: { type: string, format: date }
+        - name: theme
+          in: query
+          schema: { type: string, enum: [dark, light], default: dark }
+        - name: ratio
+          in: query
+          description: 9x16 竖版长图 1080x1920，1x1 方图 1080x1080
+          schema: { type: string, enum: [9x16, 1x1], default: 9x16 }
+        - name: locale
+          in: query
+          schema: { type: string, enum: [zh-CN, en-US], default: zh-CN }
+      responses:
+        '200':
+          description: PNG 图片流
+          headers:
+            ETag:
+              schema: { type: string }
+            Cache-Control:
+              schema: { type: string }
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        '404':
+          description: 周报尚未生成，返回 report.notReady 与 retryAfter
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer, example: 40401 }
+                  message: { type: string, example: report.notReady }
+                  retryAfter: { type: integer, description: 建议重试秒数 }
+
   /vehicles/{vin}/reports/driving/events:
     get:
       tags: [report]

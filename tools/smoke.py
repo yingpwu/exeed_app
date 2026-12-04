@@ -98,7 +98,17 @@ def main():
         sheet = ev("document.querySelector('#sheetBody').innerText") or ""
         check("路线详情含分段能耗", "分段能耗" in sheet and "起步 · 冷车" in sheet, sheet[:120])
 
-        total = 16
+        # --- 周报分享长图 ---
+        check("分享入口存在", ev("typeof A.shareWeek==='function'"))
+        ev("A.shareWeek()")
+        time.sleep(0.8)
+        src = ev("(document.querySelector('#sheetBody img')||{}).src||''") or ""
+        check("长图可生成", src.startswith("data:image/png") and len(src) > 50000, len(src))
+        dims = ev("(()=>{const c=buildWeekPoster();return c.width+'x'+c.height})()")
+        check("长图尺寸 1080x1920", dims == "1080x1920", dims)
+        ev("A.closeSheet()")
+
+        total = 19
         print("\n结果：%d 通过 / %d 失败" % (total - len(fails), len(fails)))
         sys.exit(1 if fails else 0)
     finally:

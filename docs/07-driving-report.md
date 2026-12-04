@@ -379,3 +379,65 @@ const CarAdapter = {
 | `S.drive.hotspot.list` | `GET /adas/hotspots` |
 | `S.drive.hotspot.on` / `radius` | `GET/PUT /adas/hotspots/settings` |
 | 单点开关 | `PUT /adas/hotspots/{hotspotId}` |
+
+## 11. 周报分享长图
+
+分享图有两种落地方式，**互不冲突**：客户端渲染（原型当前做法，零依赖、不上传车辆数据）+ 服务端渲染（H5 外分享、需要统一字体与水印时用）。
+
+### 11.1 客户端渲染（当前实现）
+
+页面内 `buildWeekPoster()` 用 `Canvas 2D` 按 1080×1920 画一张 9:16 长图，数据全部取自 `S.drive`，`canvas.toDataURL('image/png')` 后直接放进弹层预览，再通过 `<a download>` 保存。
+
+- 入口：报告页「驾驶周报」卡片底部「生成周报长图」→ `A.shareWeek()`，导出的文件名为 `exeed-week-report-YYYY-MM-DD.png`
+- 好处：不需要后端出图服务，离线可用；缺点：字体依赖设备，安卓与 iOS 的思源/苹方字重略有差异
+- 回归：`python tools/smoke.py` 里的「长图可生成 / 长图尺寸 1080x1920」，`python tools/poster.py` 可单独导出 `docs/images/09-share.png`
+
+### 11.2 服务端渲染（可选）
+
+```http
+GET /vehicles/{vin}/reports/driving/weekly/poster?weekStart=2026-12-01&theme=dark&ratio=9x16
+Authorization: Bearer {access_token}
+Accept: image/png
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `weekStart` | string(date) | 否 | 周起始（周一），缺省为最近一个已生成周报 |
+| `theme` | string | 否 | `dark`（默认）/ `light`，与 App 深色科技风对齐 |
+| `ratio` | string | 否 | `9x16`（竖版长图，默认，1080×1920）/ `1x1`（方图，1080×1080，用于头像与群聊） |
+| `locale` | string | 否 | `zh-CN`（默认）/ `en-US` |
+
+响应为二进制图片流：
+
+```http
+HTTP/1.1 200 OK
+Content-Type: image/png
+Content-Length: 746642
+Cache-Control: public, max-age=86400
+ETag: "w2026-12-01-dark-9x16"
+```
+
+约定：
+
+- 同一 `weekStart` + `theme` + `ratio` 结果稳定，可用 `ETag` 缓存；周报数据修订时换 `ETag`
+- 图上不出现 VIN、手机号、精确位置，只保留城市粒度（隐私合规要求，见 `docs/README.md`）
+- 未生成周报返回 `40401 report.notReady`（JSON），不要返回空白图
+- 二维码/邀请码等增长位由服务端参数控制，客户端不接受任意跳转链接
+
+### 11.3 分享文案
+
+长图之外建议同时返回一段可直接粘贴的文案，避免前端各自拼接：
+
+```json
+{
+  "code": 0,
+  "data": {
+    "title": "我的 ET5 本周驾驶周报",
+    "text": "86 分 / 268.4 km / 13.4 kWh/100km，急加速 7 次，智驾占比 62%。",
+    "hashtags": ["星途ET5", "驾驶周报"],
+    "posterPath": "/vehicles/LVTDB21B5RD0****/reports/driving/weekly/poster?weekStart=2026-12-01"
+  }
+}
+```
+
+文案里的数字必须与周报接口同源，避免用户截图与文字对不上。

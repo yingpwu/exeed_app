@@ -29,13 +29,21 @@
 | 驾驶周报 | 智驾与介入分析 |
 | --- | --- |
 | <img src="docs/images/06-report.png" width="250"> | <img src="docs/images/07-report-adas.png" width="250"> |
-| 86 分驾驶评分、能耗分布堆叠条（城市/高速/拥堵/爬坡）、近 7 日里程柱状、急加速 7 / 急刹 5 / 急转 3 与高发时段建议 | 智驾里程占比 62%、平均无接管里程 38.2 km、NOA 与自动泊车、介入 14 次的原因分布、常遇介入地点开关与提醒半径 |
+| 86 分驾驶评分、能耗分布堆叠条（城市/高速/拥堵/爬坡）、近 7 日里程柱状、急加速 7 / 急刹 5 / 急转 3 与高发时段建议，底部一键生成分享长图 | 智驾里程占比 62%、平均无接管里程 38.2 km、NOA 与自动泊车、介入 14 次的原因分布、常遇介入地点开关与提醒半径 |
+
+报告页可以把本周数据导成一张 9:16 长图（1080×1920，本地 Canvas 渲染、不发请求，手机上长按即存）：
+
+| 周报分享长图（页面内导出） |
+| --- |
+| <img src="docs/images/09-share.png" width="250"> |
 
 截图由 [`tools/shot.py`](tools/shot.py) 生成（CDP 设定 430×932@2x 视口，逐个 hash 路由抓取），页面改版后重跑即可刷新：
 
 ```powershell
 python -m pip install websocket-client
 python tools\shot.py
+# 只导周报长图（1080x1920）
+python tools\poster.py
 ```
 
 首页车辆图不是矢量绘制，而是把 ET5 真车侧视图转成同风格青色线稿（`assets/et5-hero.png` 为源图，`assets/et5-hero-lossy.webp` 为 54 KB 内联版）。底图以 `data:` URI 内联进 `ET5_HERO` 常量，页面用 `mix-blend-mode:screen` 让纯黑背景透出卡片底色，因此仍是单文件、可离线。换底图后重跑：
@@ -61,7 +69,7 @@ python tools\smoke.py
 | 首页 | 续航/电量、ET5 实车线稿车况图（点车窗、天窗、后备箱、门锁直接操作）、四键快捷操作、千里眼预览、今日用车、最近动态 |
 | 控车 | 门锁与儿童锁、四窗 + 天窗无级开度、后备箱（二次确认）、空调（16–32℃ / 7 档风量 / 吹面吹脚除霜 / 一键降温）、主副驾座椅三档冷暖、方向盘加热、闪灯鸣笛寻车 |
 | 充电 | 电量环、插枪与启停、实时功率曲线、充电上限、预约充电（时间 + 重复规则）、电池预热、能耗周报、每公里成本、SOH 与循环次数 |
-| 报告 | 驾驶周报（评分、能耗分布、7 日里程、急加速/急刹/急转弯）、常用路线能耗与分段明细、智驾报告（占比、NOA、自动泊车、无接管里程）、人工介入分析与原因分布、常遇介入地点提醒（总开关 + 半径 + 单点静音） |
+| 报告 | 驾驶周报（评分、能耗分布、7 日里程、急加速/急刹/急转弯）、常用路线能耗与分段明细、智驾报告（占比、NOA、自动泊车、无接管里程）、人工介入分析与原因分布、常遇介入地点提醒（总开关 + 半径 + 单点静音）、一键导出 9:16 分享长图 |
 | 钥匙 | 蓝牙/UWB 数字钥匙卡、靠近解锁、离车落锁、感应距离、临时钥匙分享（权限 + 有效期 + 6 位口令 + 二维码）、授权列表与使用记录 |
 | 安防 | 四路千里眼看车、哨兵模式（三档灵敏度）、事件模拟（靠近/位移/震动）、电子围栏半径、告警时间线 |
 
@@ -103,7 +111,8 @@ python tools\draw_arch.py
 5. `exec(cmd,label,fn,okText)`：统一指令管道（忙碌遮罩 → 下发 → 状态回写 → 提示 → 落库）
 6. `A.*`：所有动作，视图里的 `onclick` 只调这一层
 7. `view*()`：六个视图，纯模板字符串渲染（`viewReport()` 的柱状图与堆叠条全部用 CSS，不依赖 Canvas）
-8. `carHero()` / `drawCam()` / `drawPower()` / `drawWeek()`：实车线稿底图 + 热区、摄像头画面与图表，原生 Canvas/SVG
+8. `buildWeekPoster()`：周报 9:16 长图，Canvas 2D 逐块绘制（评分环、能耗堆叠、7 日柱、行为与智驾指标），导出 PNG 走 `A.shareWeek()`
+9. `carHero()` / `drawCam()` / `drawPower()` / `drawWeek()`：实车线稿底图 + 热区、摄像头画面与图表，原生 Canvas/SVG
 
 ## 接口文档
 
@@ -118,8 +127,8 @@ python tools\draw_arch.py
 | [docs/04-digital-key.md](docs/04-digital-key.md) | 钥匙槽位与权限、分享与撤销、BLE GATT 握手、靠近解锁 RSSI 阈值、使用记录 |
 | [docs/05-security-camera.md](docs/05-security-camera.md) | 哨兵模式、电子围栏、告警事件、千里眼取流 token、抓拍与事件录像 |
 | [docs/06-push-events.md](docs/06-push-events.md) | 订阅模型、消息结构、事件类型全表、Webhook 签名校验、MQTT topic、推送策略、消息中心 |
-| [docs/07-driving-report.md](docs/07-driving-report.md) | 驾驶周报与事件阈值口径、常用路线与分段能耗、智驾报告、人工介入汇总与明细、常遇介入地点与提醒设置、错误码、前端对接 |
-| [docs/openapi.yaml](docs/openapi.yaml) | OpenAPI 3.0.3 机器可读规范，45 条路径 / 48 个操作 / 21 个 schema |
+| [docs/07-driving-report.md](docs/07-driving-report.md) | 驾驶周报与事件阈值口径、常用路线与分段能耗、智驾报告、人工介入汇总与明细、常遇介入地点与提醒设置、分享长图（客户端 Canvas + 服务端出图接口）、错误码、前端对接 |
+| [docs/openapi.yaml](docs/openapi.yaml) | OpenAPI 3.0.3 机器可读规范，46 条路径 / 49 个操作 / 21 个 schema |
 
 校验与预览：
 
@@ -183,6 +192,7 @@ POST {base}/vehicle/command
 - PWA 安装（添加到桌面）需要 HTTPS 环境；本地 `file://` 打开只有页面功能，没有安装入口。
 - 场景编排为固定预设，暂不支持自定义组合。
 - 报告页的周报为静态样张（评分 86 / 里程 268.4 km），未与「今日用车」「行程」数据联动重算；介入提醒只做 UI 开关，不会真的触发定位与推送。
+- 分享长图由本机 Canvas 绘制，字体随设备变化（iOS 苹方 / 安卓思源），对外统一投放时建议走 `docs/07` 的服务端出图接口。
 
 ## 后续可做
 
@@ -191,4 +201,4 @@ POST {base}/vehicle/command
 - 充电地图与沿途补能规划
 - OTA 升级包管理与版本回滚
 - 介入地点的车机端可视化：把热点做成地图图层，支持「避开此路段」的路线偏好
-- 周报分享长图（一键生成可发朋友圈的 9:16 图）
+- 周报分享到车友群 / 朋友圈：接入服务端出图 + 分享文案接口（`GET /reports/driving/weekly/poster`）
