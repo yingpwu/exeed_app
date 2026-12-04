@@ -543,6 +543,56 @@ paths:
                     properties:
                       limitPct: { type: integer }
 
+  /vehicles/{vin}/charging/power:
+    put:
+      tags: [charging]
+      summary: 调整充电功率上限
+      description: |
+        充电中可随时调整功率上限，用于降噪、错峰或与家庭负载协调；不改变充电状态、不新建会话。
+        实际功率 = min(桩最大功率, 设定上限, 电池当前可接受功率)。
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - $ref: '#/components/parameters/ControlTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [powerLimitKw]
+              properties:
+                powerLimitKw:
+                  type: number
+                  minimum: 20
+                  maximum: 120
+                  multipleOf: 5
+                  description: 期望功率上限（kW），不得超过充电桩 `maxPowerKw`
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      status: { type: string, enum: [accepted, succeeded] }
+                      statePatch:
+                        type: object
+                        properties:
+                          charging.powerLimitKw: { type: number }
+                          charging.powerKw: { type: number }
+                      warning:
+                        type: string
+                        description: 桩侧夹紧时的提示，如 `pile.clampedToMinPower`
+        '400':
+          description: 参数越界或超出桩能力（40002 charging.powerLimitInvalid / charging.powerLimitExceedsPile）
+        '409':
+          description: 未插枪或桩不支持调功率（40902 / 40905）
+
   /vehicles/{vin}/charging/schedule:
     put:
       tags: [charging]
@@ -1802,7 +1852,9 @@ components:
         plugged: { type: boolean }
         gunLocked: { type: boolean }
         charging: { type: boolean }
-        powerKw: { type: number }
+        powerKw: { type: number, description: "实际功率 = min(maxPowerKw, powerLimitKw, 电池可接受功率)" }
+        maxPowerKw: { type: number, description: 桩/充电机能提供的最大功率 }
+        powerLimitKw: { type: number, minimum: 20, maximum: 120, multipleOf: 5, description: 用户设定的功率上限 }
         chargeType: { type: string, enum: [ac, dc] }
         soc: { type: integer }
         limitPct: { type: integer }

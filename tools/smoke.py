@@ -143,7 +143,22 @@ def main():
         time.sleep(0.5)
         check("场景可删除", ev("S.scenes.length") == 5, ev("S.scenes.length"))
 
-        total = 26
+        # --- 充电功率调整 ---
+        cdp.call("Page.navigate", url="file:///" + APP.replace("\\", "/") + "#charge")
+        time.sleep(1.3)
+        check("充电页有功率上限控件", "功率上限" in (ev("document.body.innerText") or ""))
+        ev("A.pwSet(30)")
+        time.sleep(1.5)
+        check("功率上限可调", ev("S.charge.limitKw") == 30, ev("S.charge.limitKw"))
+        ev("A.chargeToggle()")
+        time.sleep(1.6)
+        pw = ev("S.charge.power") or 0
+        check("充电功率受上限约束", ev("S.charge.charging") is True and 0 < pw <= 30.01, pw)
+        ev("A.pwSet(120)")
+        time.sleep(1.5)
+        check("提高上限功率回升", (ev("S.charge.power") or 0) > 60, ev("S.charge.power"))
+
+        total = 29
         print("\n结果：%d 通过 / %d 失败" % (total - len(fails), len(fails)))
         sys.exit(1 if fails else 0)
     finally:

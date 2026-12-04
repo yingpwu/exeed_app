@@ -382,8 +382,9 @@ const DEFAULT={
   sunroof:0,
   trunk:false,
   climate:{on:false,temp:24,fan:3,mode:'face',defrost:false,seatL:0,seatR:0,wheel:false},
-  battery:{soc:68,ev:202,total:1180,fuel:43,soh:97.2,cycles:214,delta:3},
-  charge:{plugged:true,charging:false,power:0,limit:90,schedOn:false,schedTime:'23:30',schedRepeat:'每天',preheat:false,kwh:18.4},
+  battery:{soc:68,ev:202,total:1180,fuel:43,soh:97.2,cycles:214,delta:3,capKwh:40},
+  charge:{plugged:true,charging:false,power:0,limit:90,schedOn:false,schedTime:'23:30',schedRepeat:'每天',preheat:false,kwh:18.4,
+    pileKw:120,limitKw:60},
   key:{prox:true,awayLock:true,dist:2.0,shares:[{id:'k1',name:'家人 · 王婷',perm:'full',exp:'2026-12-11 23:59',used:'今天 08:12'}],log:[]},
   sec:{sentry:false,sens:2,fence:false,radius:500,fenceName:'大连 · 星海广场',alerts:[]},
   energy:{week:[13.2,15.6,11.8,14.4,12.6,9.8,16.2],todayKm:42.6,todayKwh:5.9},
@@ -554,10 +555,22 @@ const A={
     if(!S.charge.plugged){ toast('请先连接充电枪','err'); return; }
     const t=!S.charge.charging;
     if(t && S.battery.soc>=S.charge.limit){ toast('当前电量已达充电上限 '+S.charge.limit+'%','err'); return; }
-    exec('charge_start',t?'正在启动充电…':'正在停止充电…',()=>{S.charge.charging=t;S.charge.power=t?58:0;},t?'充电已开始 · 58.2 kW':'充电已停止');
+    const kw=effChargeKw();
+    exec('charge.start',t?'正在启动充电…':'正在停止充电…',()=>{S.charge.charging=t;S.charge.power=t?kw:0;},
+      t?'充电已开始 · '+kw.toFixed(1)+' kW':'充电已停止');
   },
   limitLive(el){ const v=+el.value; el.style.setProperty('--p',((v-50)/50*100)+'%'); const l=document.getElementById('limv'); if(l)l.textContent=v+'%'; },
   limitSet(v){ v=+v; exec('charge_limit','正在设置充电上限…',()=>{S.charge.limit=v},'充电上限已设为 '+v+'%'); },
+  pwLive(el){ const v=+el.value; el.style.setProperty('--p',((v-20)/100*100)+'%');
+    const l=document.getElementById('pwv'); if(l)l.textContent=v+' kW'; },
+  pwSet(v){
+    v=+v;
+    if(v>S.charge.pileKw){ toast('不能超过桩的最大功率 '+S.charge.pileKw+' kW','err'); return; }
+    exec('charge.power.limit','正在调整充电功率…',()=>{
+      S.charge.limitKw=v;
+      if(S.charge.charging)S.charge.power=effChargeKw();
+    },'充电功率上限已设为 '+v+' kW');
+  },
   sched(){ const t=!S.charge.schedOn; exec('charge_sched',t?'正在开启预约充电…':'正在关闭预约充电…',()=>{S.charge.schedOn=t},t?'预约充电已开启 · '+S.charge.schedTime:'预约充电已关闭'); },
   schedTime(t){ S.charge.schedTime=t; save(); toast('预约时间已设为 '+t,'ok'); render(); },
   schedRepeat(r){ S.charge.schedRepeat=r; save(); render(); toast('重复规则：'+r,'ok'); },
@@ -933,6 +946,24 @@ function sceneDesc(cfg){
 }
 const SCENE_DRAFT={climate:{temp:24,fan:3,mode:'face'},lock:true};
 
+/* 充电功率模型：桩上限 → 用户设定上限 → SOC 曲线衰减，三者取小 */
+function chargeCurveKw(soc){
+  if(soc<20) return 30+soc/20*60;
+  if(soc<55) return 90;
+  return Math.max(18,90-(soc-55)*1.6);
+}
+function effChargeKw(){
+  const ch=S.charge;
+  if(!ch.plugged) return 0;
+  return Math.max(0,Math.min(ch.limitKw||60,ch.pileKw||120,chargeCurveKw(S.battery.soc)));
+}
+function chargeEtaMin(){
+  const ch=S.charge,b=S.battery;
+  if(!ch.charging||!ch.power) return null;
+  const kwh=Math.max(0,(ch.limit-b.soc)/100*(b.capKwh||40));
+  return Math.round(kwh/ch.power*60);
+}
+
 const API_MAP=`POST /vehicle/command
 {
   "cmd": "lock | unlock | window_set | sunroof_set | trunk
@@ -1166,6 +1197,8 @@ function viewControl(){
 function viewCharge(){
   const b=S.battery,ch=S.charge;
   const soc=b.soc, r=58, C=2*Math.PI*r;
+  const eta=chargeEtaMin();
+  const etaTxt=eta?('预计 '+(eta>=60?Math.floor(eta/60)+' 小时 '+(eta%60)+' 分钟':eta+' 分钟')+'充至 '+ch.limit+'%'):'';
   const avg=(S.energy.week.reduce((a,x)=>a+x,0)/7).toFixed(1);
   return `<div class="view">
   <div class="card glow">
@@ -1189,11 +1222,21 @@ function viewCharge(){
     <div class="card-h"><span class="t">充电</span>
       <span class="chip ${ch.charging?'on':''}">${ch.plugged?(ch.charging?'充电中 '+ch.power+' kW':'已插枪 · 未充电'):'未连接充电枪'}</span></div>
     <div class="row" style="padding-top:0">
-      <div class="grow"><div class="t2">${ch.plugged?'交流慢充 · 7 kW 桩':'请连接充电枪后开始充电'}</div>
-        <div class="s2">${ch.charging?'预计 '+Math.max(1,Math.round((ch.limit-soc)/12))+' 小时后充至 '+ch.limit+'%':'本次已充入 '+ch.kwh+' kWh'}</div></div>
+      <div class="grow"><div class="t2">${ch.plugged?'直流快充 · 桩最大 '+ch.pileKw+' kW':'请连接充电枪后开始充电'}</div>
+        <div class="s2">${ch.charging?etaTxt:'本次已充入 '+ch.kwh+' kWh'}</div></div>
       <button class="btn ${ch.plugged?'':'dim'}" onclick="A.plug()">${ch.plugged?'拔枪':'插枪'}</button>
     </div>
     <canvas id="powerChart" style="width:100%;height:104px;display:block;margin:6px 0 2px"></canvas>
+    <div class="row" style="padding-top:0">
+      <span style="font-size:12px;color:var(--dim);width:64px">功率上限</span>
+      <input type="range" class="rng" min="20" max="120" step="5" value="${ch.limitKw}" style="--p:${(ch.limitKw-20)}%"
+        oninput="A.pwLive(this)" onchange="A.pwSet(this.value)">
+      <span class="mono" id="pwv" style="width:56px;text-align:right">${ch.limitKw} kW</span>
+    </div>
+    <div class="seg">
+      ${[30,60,90,120].map(k=>`<button class="${ch.limitKw===k?'on':''}" onclick="A.pwSet(${k})">${k} kW</button>`).join('')}
+    </div>
+    <p class="note" style="margin-top:10px">实际功率取「桩最大 ${ch.pileKw} kW」「设定上限 ${ch.limitKw} kW」与电池当前可接受功率的最小值${ch.power?'，当前 '+ch.power.toFixed(1)+' kW':''}；接近上限或 80% 之后会自然下降，属正常。</p>
     <div class="grid2" style="margin-top:8px">
       <button class="btn ${ch.charging?'danger':'pri'}" onclick="A.chargeToggle()">${ch.charging?'停止充电':'开始充电'}</button>
       <button class="btn ${ch.preheat?'pri':''}" onclick="A.preheat()">电池预热</button>
@@ -1201,7 +1244,7 @@ function viewCharge(){
   </div>
 
   <div class="card">
-    <div class="card-h"><span class="t">充电设置</span><span class="sub">家充 / 公共桩通用</span></div>
+    <div class="card-h"><span class="t">充电设置</span><span class="sub">上限与预约 · 各桩通用</span></div>
     <div class="row" style="padding-top:0">
       <span style="font-size:12px;color:var(--dim);width:64px">充电上限</span>
       <input type="range" class="rng" min="50" max="100" step="5" value="${ch.limit}" style="--p:${(ch.limit-50)/50*100}%"
@@ -1622,18 +1665,24 @@ function setupCanvas(cv,h){
 function drawPower(){
   const cv=document.getElementById('powerChart'); if(!cv)return;
   const {x,w,h}=setupCanvas(cv,104);
-  const pad={l:26,r:8,t:10,b:18};
+  const pad={l:26,r:8,t:10,b:24};
   const gw=w-pad.l-pad.r, gh=h-pad.t-pad.b;
+  const maxKw=120, ch=S.charge, cap=Math.min(ch.limitKw||60,ch.pileKw||120);
   x.strokeStyle='rgba(255,255,255,.06)';x.lineWidth=1;x.font='9px monospace';x.fillStyle='#4f6570';
   for(let i=0;i<=3;i++){const y=pad.t+gh*i/3;x.beginPath();x.moveTo(pad.l,y);x.lineTo(w-pad.r,y);x.stroke();
-    x.fillText(String(Math.round(70-70*i/3)), 2, y+3);}
-  const pts=36, maxKw=70;
+    x.fillText(String(Math.round(maxKw-maxKw*i/3)), 2, y+3);}
+  const pts=36;
   const val=i=>{
-    if(!S.charge.charging) return 0;
-    const soc=S.battery.soc, base=soc<20?30+ (soc/20)*30 : soc<55?62: Math.max(12,62-(soc-55)*1.5);
-    return base*(0.92+0.08*Math.sin(i*0.6));
+    if(!ch.charging) return 0;
+    const base=Math.min(cap,chargeCurveKw(S.battery.soc));
+    return base*(0.94+0.06*Math.sin(i*0.6));
   };
   const X=i=>pad.l+gw*i/(pts-1), Y=v=>pad.t+gh*(1-v/maxKw);
+  // 设定上限参考线
+  const ly=Y(cap);
+  x.setLineDash([4,4]);x.strokeStyle='rgba(0,229,192,.4)';x.lineWidth=1;
+  x.beginPath();x.moveTo(pad.l,ly);x.lineTo(w-pad.r,ly);x.stroke();x.setLineDash([]);
+  x.fillStyle='rgba(0,229,192,.65)';x.fillText('上限 '+cap+' kW', pad.l+4, ly-4);
   // 区域
   const g=x.createLinearGradient(0,pad.t,0,h);g.addColorStop(0,'rgba(0,229,192,.35)');g.addColorStop(1,'rgba(0,229,192,0)');
   x.beginPath();x.moveTo(X(0),Y(val(0)));
@@ -1642,14 +1691,13 @@ function drawPower(){
   // 线
   x.beginPath();x.moveTo(X(0),Y(val(0)));
   for(let i=1;i<pts;i++)x.lineTo(X(i),Y(val(i)));
-  x.strokeStyle=S.charge.charging?'#00e5c0':'#2c4450';x.lineWidth=1.8;x.lineJoin='round';x.stroke();
+  x.strokeStyle=ch.charging?'#00e5c0':'#2c4450';x.lineWidth=1.8;x.lineJoin='round';x.stroke();
   // 末点
-  if(S.charge.charging){const lx=X(pts-1),ly=Y(val(pts-1));
-    x.beginPath();x.arc(lx,ly,3,0,7);x.fillStyle='#00e5c0';x.fill();
-    x.beginPath();x.arc(lx,ly,7,0,7);x.fillStyle='rgba(0,229,192,.2)';x.fill();}
+  if(ch.charging){const lx=X(pts-1),ly2=Y(val(pts-1));
+    x.beginPath();x.arc(lx,ly2,3,0,7);x.fillStyle='#00e5c0';x.fill();
+    x.beginPath();x.arc(lx,ly2,7,0,7);x.fillStyle='rgba(0,229,192,.2)';x.fill();}
   x.fillStyle='#4f6570';x.font='9px monospace';
-  x.fillText('kW',2,pad.t+2);
-  x.fillText(S.charge.charging?'充电中 · 实时功率':(S.charge.plugged?'已插枪 · 等待启动':'未连接充电枪'),pad.l+4,h-4);
+  x.fillText(ch.charging?('充电中 · '+(ch.power||0).toFixed(1)+' kW'):(ch.plugged?'已插枪 · 等待启动':'未连接充电枪'),pad.l+4,h-6);
 }
 function drawWeek(){
   const cv=document.getElementById('weekChart'); if(!cv)return;
