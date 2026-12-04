@@ -12,7 +12,7 @@ docs/
 ├─ 05-security-camera.md  哨兵、电子围栏、告警、千里眼视频流
 ├─ 06-push-events.md      事件推送（MQTT / Webhook / 厂商通道）
 ├─ 07-driving-report.md   驾驶周报、路线能耗、智驾报告、人工介入、介入地点提醒、分享长图
-└─ openapi.yaml           OpenAPI 3.0.3 机器可读定义（48 条路径 / 53 个操作 / 21 个 schema）
+└─ openapi.yaml           OpenAPI 3.0.3 机器可读定义（49 条路径 / 55 个操作 / 22 个 schema）
 ```
 
 ---
@@ -297,6 +297,8 @@ const CarAdapter = {
 | GET | `/vehicles/{vin}/charging` | 充电状态 | 03 |
 | PUT | `/vehicles/{vin}/charging/limit` | 充电上限 | 03 |
 | PUT | `/vehicles/{vin}/charging/power` | 充电功率上限调整 | 03 |
+| GET | `/vehicles/{vin}/navigation/route-preference` | 读取路线偏好（介入热点规避） | 07 |
+| PUT | `/vehicles/{vin}/navigation/route-preference` | 避开此路段 / 自动规避开关 | 07 |
 | PUT | `/vehicles/{vin}/charging/schedule` | 预约充电 | 03 |
 | GET | `/vehicles/{vin}/energy/summary` | 能耗汇总 | 03 |
 | GET | `/vehicles/{vin}/trips` | 行程列表 | 03 |

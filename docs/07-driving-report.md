@@ -281,6 +281,82 @@ GET /vehicles/{vin}/adas/hotspots?days=30
 
 `distanceKm` 相对车辆最近一次上报位置，用于列表排序展示；无定位时返回 `null`。
 
+### 7.1 地图图层（车机端可视化）
+
+热点在地图上是一层独立图层，与导航路线、充电站同屏叠加，进入报告页即渲染，不需要每次拉一次接口。
+
+```json
+{
+  "hotspotId": "hs_31c9",
+  "name": "学苑路 · 施工围挡",
+  "reason": "construction",
+  "count": 4,
+  "lat": 38.8761,
+  "lon": 121.5388,
+  "segmentId": "seg_88f0",
+  "segmentName": "学苑路 K1+200 ~ K1+900",
+  "detourKm": 0.8,
+  "alertEnabled": true,
+  "avoid": true,
+  "firstSeenAt": "2026-11-12T08:20:00Z",
+  "lastSeenAt": "2026-12-04T08:32:00Z"
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `segmentId` / `segmentName` | 热点绑定的路段，用于「避开此路段」与导航改道；同一路段多个热点会合并成一段 |
+| `detourKm` | 预估绕行代价，由路网算路给出，前端仅展示，不参与计算 |
+| `avoid` | 是否已加入规避；与 `navigation/route-preference` 的 `avoidSegmentIds` 保持一致 |
+| `count` | 近 30 天介入次数，图层按它分档上色 |
+
+图层规则（车机与 App 共用）：
+
+| 介入次数 | 颜色 | 说明 |
+| --- | --- | --- |
+| ≥ 4 | 红 `#ff6b70` | 常驻呼吸光圈，标「高频」 |
+| 3 | 琥珀 `#ffb02e` | 常规图钉 |
+| ≤ 2 | 青 `#00e5c0` | 低风险，弱化显示 |
+| 已规避 | 灰 `#8b9aa4` | 虚线圈，路线绕开该点 |
+
+- 图层按视口裁剪，缩放 < 12 级时只显示 ≥ 3 次的热点，避免城市级视图糊成一团。
+- 点击图钉弹出热点卡片（次数 / 成因 / 建议 / 提醒开关 / 避开开关），与列表项共用同一份数据。
+- 地图底图由车机离线地图提供；无地图数据时降级为列表，不阻塞报告页渲染。
+
+### 7.2 路线偏好：避开此路段
+
+```http
+PUT /vehicles/{vin}/navigation/route-preference
+X-Control-Ticket: ct_9f2c...
+```
+
+```json
+{ "avoidHotspots": true, "avoidSegmentIds": ["seg_88f0", "seg_31c9"] }
+```
+
+```json
+{
+  "code": 0,
+  "data": {
+    "avoidHotspots": true,
+    "avoidSegmentIds": ["seg_88f0", "seg_31c9"],
+    "estimate": { "baseKm": 12.4, "distanceKm": 13.2, "durationMin": 28, "detourKm": 0.8 }
+  }
+}
+```
+
+| 参数 | 约束 | 说明 |
+| --- | --- | --- |
+| `avoidHotspots` | 布尔 | 总开关；关闭后保留已勾选路段，但规划时不生效 |
+| `avoidSegmentIds` | 字符串数组，≤ 20 | 要绕开的路段；包含无效 id 时忽略并在响应里回显实际生效列表 |
+
+行为约定：
+
+- **只在规划阶段改道**：行驶中遇到已规避路段只做提醒，不强制重新规划，避免导航抖动。
+- 绕行代价超过 `detourKm` 的 3 倍或耗时增加 > 15 min 时，返回 `warning: "route.detourTooLong"`，前端提示「绕行较远，是否仍避开」。
+- 该偏好与车机导航账号级同步；手机端修改后车机在下一次在线心跳时生效（≤ 30 s）。
+- 写操作同步生效，不走 `POST /commands`；必须带 `X-Control-Ticket`，否则 `40103`。
+
 ## 8. 介入提醒设置
 
 ### 读取
@@ -379,6 +455,9 @@ const CarAdapter = {
 | `S.drive.hotspot.list` | `GET /adas/hotspots` |
 | `S.drive.hotspot.on` / `radius` | `GET/PUT /adas/hotspots/settings` |
 | 单点开关 | `PUT /adas/hotspots/{hotspotId}` |
+| 地图图层（图钉 / 颜色分档） | `GET /adas/hotspots` 的 `lat/lon`、`count`、`avoid` |
+| 「避开此路段」开关 / 路线偏好 | `PUT /navigation/route-preference` |
+| 绕行里程与耗时（地图页脚） | `route-preference` 响应的 `estimate`，原型本地按 `detourKm` 累加 |
 
 ## 11. 周报分享长图
 

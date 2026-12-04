@@ -33,12 +33,14 @@ VIEWS = [
 # 额外滚动截图：(hash, 目标卡片序号, 文件名) —— 报告页下半屏
 SCROLLS = [
     ("report", 3, "07-report-adas"),
+    ("report", 5, "12-hotmap"),
 ]
 
 # 弹层截图：(hash, 触发 JS, 文件名) —— 一键场景管理 / 编辑
 SHEETS = [
     ("home", "A.sceneManage()", "10-scenes"),
     ("home", "A.sceneEdit('s2')", "11-scene-edit"),
+    ("report", "A.routePrefSheet()", "13-route-pref"),
 ]
 
 
@@ -135,7 +137,7 @@ def main():
             time.sleep(1.4)
             cdp.call("Runtime.evaluate", expression=(
                 "(()=>{const c=document.querySelectorAll('.view .card')[%d];"
-                "window.scrollTo(0, c.offsetTop - 132);})()" % idx
+                "window.scrollTo(0, c.offsetTop - 156);})()" % idx
             ))
             time.sleep(0.7)
             shot = cdp.call("Page.captureScreenshot", format="png", captureBeyondViewport=False)

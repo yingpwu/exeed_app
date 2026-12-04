@@ -44,6 +44,13 @@
 | <img src="docs/images/10-scenes.png" width="250"> | <img src="docs/images/11-scene-edit.png" width="250"> |
 | 五个默认场景可改名、上下调序、删除；底部新建 | 场景名 + 空调温度风量、座椅加热通风、方向盘、车窗开度、天窗、车门、除霜、哨兵逐项开关 |
 
+报告页把「常遇介入地点」做成了地图图层：图钉按介入次数分红 / 琥珀 / 青，已规避的点变灰并打虚线圈，路线图上直接绕行；点图钉可看成因并一键「避开此路段」，路线偏好里能总开关、逐段勾选、一键避让高风险：
+
+| 介入热点地图 | 路线偏好 |
+| --- | --- |
+| <img src="docs/images/12-hotmap.png" width="250"> | <img src="docs/images/13-route-pref.png" width="250"> |
+| 5 个热点叠加在通勤路线上，已规避段显示为灰点 + 绕行曲线，页脚同步 12.4 → 13.2 km / 28 min | 自动规避总开关、规避段数 / 绕行里程 / 耗时，逐段开关与「一键避让高风险」 |
+
 截图由 [`tools/shot.py`](tools/shot.py) 生成（CDP 设定 430×932@2x 视口，逐个 hash 路由抓取），页面改版后重跑即可刷新：
 
 ```powershell
@@ -136,7 +143,7 @@ python tools\draw_arch.py
 | [docs/05-security-camera.md](docs/05-security-camera.md) | 哨兵模式、电子围栏、告警事件、千里眼取流 token、抓拍与事件录像 |
 | [docs/06-push-events.md](docs/06-push-events.md) | 订阅模型、消息结构、事件类型全表、Webhook 签名校验、MQTT topic、推送策略、消息中心 |
 | [docs/07-driving-report.md](docs/07-driving-report.md) | 驾驶周报与事件阈值口径、常用路线与分段能耗、智驾报告、人工介入汇总与明细、常遇介入地点与提醒设置、分享长图（客户端 Canvas + 服务端出图接口）、错误码、前端对接 |
-| [docs/openapi.yaml](docs/openapi.yaml) | OpenAPI 3.0.3 机器可读规范，48 条路径 / 53 个操作 / 21 个 schema |
+| [docs/openapi.yaml](docs/openapi.yaml) | OpenAPI 3.0.3 机器可读规范，49 条路径 / 55 个操作 / 22 个 schema |
 
 校验与预览：
 
@@ -208,6 +215,6 @@ POST {base}/vehicle/command
 - 家庭多账号与权限分级（管理员 / 仅查看 / 仅解锁）
 - 充电地图与沿途补能规划
 - OTA 升级包管理与版本回滚
-- 介入地点的车机端可视化：把热点做成地图图层，支持「避开此路段」的路线偏好
+- 介入热点图层下钻：点地图上的路段看历史介入视频片段与车端感知截图
 - 周报分享到车友群 / 朋友圈：接入服务端出图 + 分享文案接口（`GET /reports/driving/weekly/poster`）
 - 场景支持定时触发（"每天 7:40 通勤出发"）与跨端同步（`/scenes` 服务端存储）

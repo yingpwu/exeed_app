@@ -276,6 +276,16 @@ pre.map{font-family:var(--mono);font-size:10.5px;line-height:1.55;color:#8fb0bf;
 .lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:10.5px;color:var(--dim)}
 .lg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .lg b{width:7px;height:7px;border-radius:2px;display:inline-block;flex:0 0 auto}
+
+/* 介入热点地图 */
+.mapwrap{position:relative;margin-top:2px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+  background:
+    radial-gradient(120% 90% at 85% 100%,rgba(58,168,255,.10),transparent 60%),
+    radial-gradient(90% 70% at 10% 0%,rgba(0,229,192,.07),transparent 60%),
+    linear-gradient(180deg,#07111a,#060d13);}
+.hotmap{display:block;width:100%;height:auto}
+.mappill{position:absolute;left:10px;top:10px;padding:4px 9px;border-radius:99px;font-size:10px;
+  color:var(--acc);background:rgba(0,229,192,.1);border:1px solid rgba(0,229,192,.25);letter-spacing:.2px}
 .bars{display:flex;align-items:flex-end;gap:6px;height:74px;margin:22px 0 20px}
 .bars .bcol{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative}
 .bars .bcol i{display:block;width:100%;border-radius:5px 5px 2px 2px;position:relative;
@@ -409,10 +419,12 @@ const DEFAULT={
         {t:'12-01 07:55',p:'中山路 · 标线模糊',r:'标线',sp:45}
       ]},
     hotspot:{on:true,radius:300,list:[
-      {id:'h1',name:'学苑路 · 施工围挡',type:'施工',n:4,dist:1.2,on:true},
-      {id:'h2',name:'黄浦路 · 匝道汇入',type:'匝道',n:3,dist:3.4,on:true},
-      {id:'h3',name:'星海广场环岛',type:'环岛',n:2,dist:5.1,on:false}
-    ]}
+      {id:'h1',name:'学苑路 · 施工围挡',type:'施工',n:4,dist:1.2,on:true,avoid:true,x:74,y:148,detourKm:0.8,why:'围挡占道，锥桶识别不稳定'},
+      {id:'h2',name:'黄浦路 · 匝道汇入',type:'匝道',n:3,dist:3.4,on:true,avoid:false,x:180,y:102,detourKm:1.1,why:'汇入车流密集，需人工判断间隙'},
+      {id:'h3',name:'星海广场环岛',type:'环岛',n:2,dist:5.1,on:false,avoid:false,x:124,y:126,detourKm:0.5,why:'多出口环岛，车道线在雨天易丢'},
+      {id:'h4',name:'中山路 · 标线模糊',type:'标线',n:3,dist:6.3,on:true,avoid:false,x:232,y:78,detourKm:0.9,why:'夜间标线反光差，车道居中易漂移'},
+      {id:'h5',name:'人民路 · 加塞高发',type:'加塞',n:5,dist:7.8,on:true,avoid:false,x:280,y:52,detourKm:1.4,why:'早晚高峰并线频繁，跟车距离被压缩'}
+    ],routePref:{avoidHot:true,baseKm:12.4,baseMin:26}}
   },
   adapter:{mode:'mock',base:'https://api.example.com/v1'},
   /* 一键场景：可在「配置」里改名、加删动作、调顺序，存 localStorage */
@@ -425,13 +437,36 @@ const DEFAULT={
   ]
 };
 let S=load();
+function mergeDeep(def,src){
+  if(Array.isArray(def)) return Array.isArray(src)?src:structuredClone(def);
+  if(def&&typeof def==='object'){
+    const o=structuredClone(def);
+    if(src&&typeof src==='object'){
+      for(const k of Object.keys(src)){
+        o[k]=(k in def)?mergeDeep(def[k],src[k]):src[k];
+      }
+    }
+    return o;
+  }
+  return src===undefined?def:src;
+}
 function load(){
   try{const r=JSON.parse(localStorage.getItem(KEY));
     if(r&&r.car){
-      const m=Object.assign(structuredClone(DEFAULT),r);
-      // 旧缓存浅合并会丢掉嵌套对象里的新字段，这里按默认值补齐
-      m.battery=Object.assign(structuredClone(DEFAULT.battery),r.battery||{});
-      m.charge=Object.assign(structuredClone(DEFAULT.charge),r.charge||{});
+      const m=mergeDeep(structuredClone(DEFAULT),r);
+      // 热点列表是数组，逐项按 id 补默认坐标等新字段
+      const hs=m.drive&&m.drive.hotspot, def=DEFAULT.drive.hotspot;
+      if(hs){
+        hs.routePref=Object.assign(structuredClone(def.routePref),hs.routePref||{});
+        hs.list=(Array.isArray(hs.list)&&hs.list.length?hs.list:def.list).map(x=>{
+          const d=def.list.find(y=>y.id===x.id)||{id:x.id,name:x.name,type:x.type,n:1,dist:0,x:50,y:50,detourKm:0.8,why:''};
+          return Object.assign({},d,x,{
+            x:x.x===undefined?d.x:x.x, y:x.y===undefined?d.y:x.y,
+            detourKm:x.detourKm===undefined?d.detourKm:x.detourKm,
+            avoid:!!x.avoid, why:x.why||d.why||''
+          });
+        });
+      }
       return m;
     }}catch(e){}
   return structuredClone(DEFAULT);
@@ -484,12 +519,21 @@ function toast(msg,type){
   setTimeout(()=>{d.style.transition='.3s';d.style.opacity='0';d.style.transform='translateY(-8px)';
     setTimeout(()=>d.remove(),320);},2900);
 }
+let SHEET_TITLE='';
 function openSheet(title,html){
+  SHEET_TITLE=title;
   $('#sheetBody').innerHTML='<div class="sheet-h"><div class="t">'+title+'</div>'
     +'<button class="ghost" onclick="A.closeSheet()">✕</button></div>'+html;
   $('#mask').classList.add('on');$('#sheet').classList.add('on');
 }
-function closeSheet(){$('#mask').classList.remove('on');$('#sheet').classList.remove('on');}
+function closeSheet(){SHEET_TITLE='';$('#mask').classList.remove('on');$('#sheet').classList.remove('on');}
+/* 动作执行后局部刷新弹层（避免整层重开打断滚动位置） */
+function sheetRefresh(){
+  const t=SHEET_TITLE; if(!t) return;
+  if(t.indexOf('路线偏好')===0){ setTimeout(()=>A.routePrefSheet(),0); return; }
+  const h=S.drive.hotspot.list.find(x=>x.name===t);
+  if(h) setTimeout(()=>A.hotSheet(h.id),0);
+}
 function confirmBox(title,text,okText,cb){
   openSheet(title,'<p class="sub" style="margin:-4px 0 16px">'+text+'</p>'
     +'<div class="grid2"><button class="btn" onclick="A.closeSheet()">取消</button>'
@@ -868,6 +912,55 @@ const A={
     const l=document.getElementById('hrv'); if(l) l.textContent=v+' m';
   },
   hotRadius(v){ S.drive.hotspot.radius=+v; save(); render(); toast('提醒半径 '+v+' m','ok'); },
+  hotAvoid(id){
+    const h=S.drive.hotspot.list.find(x=>x.id===id); if(!h)return;
+    const t=!h.avoid;
+    exec('nav.avoid.segment',t?'正在把路段加入规避…':'正在取消路段规避…',()=>{
+      h.avoid=t;
+      if(t)S.drive.hotspot.routePref.avoidHot=true;
+      sheetRefresh();
+    },t?('已避开 '+h.name+' · 绕行 +'+(h.detourKm||0.8)+' km'):('已恢复走 '+h.name));
+  },
+  avoidAll(){
+    const hs=S.drive.hotspot, risky=hs.list.filter(x=>x.n>=3);
+    const t=risky.some(x=>!x.avoid);
+    exec('nav.avoid.segment',t?'正在应用高风险规避…':'正在清除路段规避…',()=>{
+      risky.forEach(x=>x.avoid=t);
+      hs.routePref.avoidHot=t||hs.routePref.avoidHot;
+      sheetRefresh();
+    },t?('已避开 '+risky.length+' 段高风险路段'):'已清除规避路段');
+  },
+  routePref(){
+    const p=S.drive.hotspot.routePref, t=!p.avoidHot;
+    exec('nav.avoid.set',t?'正在开启自动规避…':'正在关闭自动规避…',()=>{p.avoidHot=t;sheetRefresh()},
+      t?'导航将自动避开介入热点路段':'已关闭自动规避，恢复最短路线');
+  },
+  routePrefSheet(){
+    const hs=S.drive.hotspot, st=hotAvoidStat(), p=hs.routePref;
+    openSheet('路线偏好 · 介入热点',`
+      <div class="row" style="padding-top:0">
+        <div class="grow"><div class="t2">自动避开介入热点</div>
+          <div class="s2">规划路线时绕开高频接管路段，可能增加里程</div></div>
+        <button class="sw ${p.avoidHot?'on':''}" onclick="A.routePref()" aria-label="自动规避"><i></i></button>
+      </div>
+      <div class="grid3" style="text-align:center;margin:14px 0 4px">
+        <div><div class="mono" style="font-size:20px">${st.n}</div><div class="sub">规避路段</div></div>
+        <div><div class="mono" style="font-size:20px">+${st.km}<span style="font-size:10px;color:var(--dim)"> km</span></div><div class="sub">绕行里程</div></div>
+        <div><div class="mono" style="font-size:20px">${st.min}<span style="font-size:10px;color:var(--dim)"> min</span></div><div class="sub">预计耗时</div></div>
+      </div>
+      <div class="hr"></div>
+      ${hs.list.map(x=>`<div class="row">
+        <div class="grow"><div class="t2">${x.name}</div>
+          <div class="s2">${x.type} · 本周 ${x.n} 次 · ${x.avoid?'绕行 +'+(x.detourKm||0.8)+' km':'直行经过'}</div></div>
+        <button class="sw sm ${x.avoid?'on':''}" onclick="A.hotAvoid('${x.id}')" aria-label="避开该路段"><i></i></button>
+      </div>`).join('')}
+      <p class="note" style="margin-top:12px">规避在车机导航与手机导航同时生效：路线规划阶段直接绕开路段，行驶中只保留提醒、不强制改道。${p.avoidHot?'':'当前总开关已关闭，勾选的路段不会生效。'}</p>
+      <div class="grid2" style="margin-top:14px">
+        <button class="btn" onclick="A.avoidAll()">一键避让高风险</button>
+        <button class="btn pri" onclick="A.closeSheet()">完成</button>
+      </div>
+    `);
+  },
   hotSheet(id){
     const h=S.drive.hotspot.list.find(x=>x.id===id); if(!h)return;
     openSheet(h.name,`
@@ -877,8 +970,14 @@ const A={
         <div><div class="mono" style="font-size:20px">${S.drive.hotspot.radius}<span style="font-size:10px;color:var(--dim)"> m</span></div><div class="sub">提醒半径</div></div>
       </div>
       <div class="kv"><span>典型场景</span><b>${h.type}</b></div>
+      <div class="kv"><span>成因</span><b style="font-weight:500;font-size:12px;color:var(--dim);max-width:200px;text-align:right">${h.why||'感知或车流突变'}</b></div>
       <div class="kv"><span>建议</span><b>提前 200 m 减速</b></div>
       <div class="kv"><span>提醒状态</span><b style="color:${h.on?'var(--acc)':'var(--dim)'}">${h.on?'已开启':'已静音'}</b></div>
+      <div class="row" style="border-top:1px solid var(--line);margin-top:12px;padding-bottom:0">
+        <div class="grow"><div class="t2">避开此路段</div>
+          <div class="s2">绕行 +${h.detourKm||0.8} km · 导航规划时生效</div></div>
+        <button class="sw ${h.avoid?'on':''}" onclick="A.hotAvoid('${h.id}')" aria-label="避开此路段"><i></i></button>
+      </div>
       <p class="note" style="margin-top:12px">进入半径后，车机会在 HUD 提示「前方需接管路段」，并建议切换为人工驾驶；App 侧同步推送一条提醒。</p>
       <div class="grid2" style="margin-top:16px">
         <button class="btn" onclick="A.navTo('${h.id}')">导航到此处</button>
@@ -969,6 +1068,34 @@ function chargeEtaMin(){
   if(!ch.charging||!ch.power) return null;
   const kwh=Math.max(0,(ch.limit-b.soc)/100*(b.capKwh||40));
   return Math.round(kwh/ch.power*60);
+}
+
+/* 平滑折线：Catmull-Rom 转三次贝塞尔，用于地图路线 */
+function smoothPath(pts){
+  if(!pts.length) return '';
+  let d='M'+pts[0].x+','+pts[0].y;
+  for(let i=0;i<pts.length-1;i++){
+    const p0=pts[i-1]||pts[i], p1=pts[i], p2=pts[i+1], p3=pts[i+2]||p2;
+    d+='C'+(p1.x+(p2.x-p0.x)/6).toFixed(1)+','+(p1.y+(p2.y-p0.y)/6).toFixed(1)+' '
+      +(p2.x-(p3.x-p1.x)/6).toFixed(1)+','+(p2.y-(p3.y-p1.y)/6).toFixed(1)+' '
+      +p2.x+','+p2.y;
+  }
+  return d;
+}
+
+/* 介入热点 · 规避统计：地图与路线偏好共用同一份口径 */
+function hotAvoidStat(){
+  const hs=S.drive.hotspot, pref=hs.routePref||{avoidHot:true,baseKm:12.4,baseMin:26};
+  const picked=hs.list.filter(x=>x.avoid);
+  const on=pref.avoidHot?picked:[];
+  const km=on.reduce((s,x)=>s+(x.detourKm||0.8),0);
+  return {
+    n:on.length, picked:picked.length,
+    km:+km.toFixed(1),
+    kmAll:+((pref.baseKm||12.4)+km).toFixed(1),
+    min:(pref.baseMin||26)+(on.length?Math.round(km*1.5+on.length*0.8):0),
+    on:!!pref.avoidHot
+  };
 }
 
 const API_MAP=`POST /vehicle/command
@@ -1546,6 +1673,13 @@ function viewReport(){
   const maxAdas=Math.max(...a.days)||1;
   const maxR=Math.max(...tk.reasons.map(x=>x.v))||1;
   const bad=w.accel+w.brake+w.turn;
+  const st=hotAvoidStat();
+  const hsx=[...h.list].sort((a,b)=>a.x-b.x);
+  const nodes=[{x:20,y:180}].concat(hsx.map(p=>{
+    const bend=!!(p.avoid&&st.on);
+    return {x:bend?p.x+4:p.x, y:bend?p.y-15:p.y};
+  })).concat([{x:318,y:34}]);
+  const routePath=smoothPath(nodes);
   return `<div class="view">
   <div class="card glow">
     <div class="card-h"><span class="t">驾驶周报</span><span class="sub">本周 · 12-04 更新</span></div>
@@ -1639,6 +1773,69 @@ function viewReport(){
   </div>
 
   <div class="card">
+    <div class="card-h"><span class="t">介入热点地图</span>
+      <button class="ghost" style="flex:0 0 auto;white-space:nowrap;font-size:11px;color:var(--acc);display:flex;align-items:center;gap:2px"
+        onclick="A.routePrefSheet()">路线偏好 ${ic('chev',12)}</button></div>
+    <div class="mapwrap">
+      <svg viewBox="0 0 340 196" class="hotmap" role="img" aria-label="介入热点地图">
+        <defs>
+          <linearGradient id="rt" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#3aa8ff"/><stop offset="1" stop-color="#00e5c0"/></linearGradient>
+          <radialGradient id="glow"><stop offset="0" stop-color="#00e5c0" stop-opacity=".35"/><stop offset="1" stop-color="#00e5c0" stop-opacity="0"/></radialGradient>
+        </defs>
+        <path d="M340,118 L340,196 L188,196 Q244,158 340,118 Z" fill="rgba(58,168,255,.10)"/>
+        <g stroke="rgba(255,255,255,.05)" stroke-width="6">
+          <line x1="0" y1="58" x2="340" y2="48"/><line x1="0" y1="104" x2="340" y2="96"/>
+          <line x1="0" y1="152" x2="340" y2="146"/>
+          <line x1="96" y1="20" x2="88" y2="196"/><line x1="214" y1="12" x2="206" y2="196"/>
+          <line x1="266" y1="30" x2="258" y2="196"/>
+        </g>
+        <g stroke="rgba(255,255,255,.08)" stroke-width="1" stroke-dasharray="3 5">
+          <line x1="0" y1="58" x2="340" y2="48"/><line x1="0" y1="104" x2="340" y2="96"/>
+          <line x1="0" y1="152" x2="340" y2="146"/>
+        </g>
+        <rect x="24" y="60" width="46" height="26" rx="4" fill="rgba(255,255,255,.025)"/>
+        <rect x="112" y="108" width="60" height="30" rx="4" fill="rgba(255,255,255,.025)"/>
+        <rect x="228" y="104" width="52" height="28" rx="4" fill="rgba(255,255,255,.025)"/>
+        <rect x="238" y="10" width="44" height="26" rx="4" fill="rgba(255,255,255,.025)"/>
+        <path d="${routePath}" fill="none" stroke="rgba(0,229,192,.18)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${routePath}" fill="none" stroke="url(#rt)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="20" cy="180" r="14" fill="url(#glow)"/>
+        <circle cx="20" cy="180" r="4.5" fill="#3aa8ff"/>
+        <text x="20" y="196" fill="#7d97a5" font-size="8" text-anchor="middle">家</text>
+        <circle cx="318" cy="34" r="14" fill="url(#glow)"/>
+        <circle cx="318" cy="34" r="4.5" fill="#00e5c0"/>
+        <text x="318" y="24" fill="#7d97a5" font-size="8" text-anchor="middle">公司</text>
+        ${h.list.map(x=>{
+          const c=x.n>=4?'#ff6b70':x.n>=3?'#ffb02e':'#00e5c0';
+          const dim=x.avoid&&st.on;
+          const col=dim?'#8b9aa4':c;
+          return `<g onclick="A.hotSheet('${x.id}')" style="cursor:pointer">
+            ${x.n>=4&&!dim?`<circle cx="${x.x}" cy="${x.y}" r="9" fill="none" stroke="${c}" stroke-opacity=".5">
+              <animate attributeName="r" values="9;17;9" dur="2.6s" repeatCount="indefinite"/>
+              <animate attributeName="stroke-opacity" values=".5;0;.5" dur="2.6s" repeatCount="indefinite"/></circle>`:''}
+            <circle cx="${x.x}" cy="${x.y}" r="9" fill="${col}" fill-opacity="${dim?.08:.2}" stroke="${col}" stroke-width="1.3"${dim?' stroke-dasharray="2.5 2.5"':''}/>
+            <text x="${x.x}" y="${x.y+3.2}" fill="${dim?'#8b9aa4':'#e8f6f4'}" font-size="9" font-weight="600" text-anchor="middle">${x.n}</text>
+            <text x="${Math.max(26,Math.min(314,x.x))}" y="${x.y-13}" fill="${dim?'#5c6f7a':'#a9c0cc'}" font-size="7.5" text-anchor="middle">${dim?'已避开':x.type}</text>
+          </g>`;
+        }).join('')}
+      </svg>
+      <div class="mappill">${st.n?('已避开 '+st.n+' 段 · +'+st.km+' km'):'未启用规避'}</div>
+    </div>
+    <div class="lg" style="margin-top:8px">
+      <span><b style="background:#ff6b70"></b>高频 ≥4 次</span>
+      <span><b style="background:#ffb02e"></b>3 次</span>
+      <span><b style="background:#00e5c0"></b>≤2 次</span>
+      <span><b style="background:#8b9aa4"></b>已避开</span>
+    </div>
+    <div class="row" style="padding-top:12px;padding-bottom:0">
+      <div class="grow"><div class="t2">通勤 · 家 → 公司</div>
+        <div class="s2">${st.on?(st.n?h.routePref.baseKm+' → '+st.kmAll+' km · 预计 '+st.min+' min':'当前最短路线 · '+h.routePref.baseKm+' km · '+h.routePref.baseMin+' min'):'自动规避已关闭 · 走最短路线'}</div></div>
+      <button class="btn" style="width:auto;padding:0 14px;font-size:12px" onclick="A.routePrefSheet()">管理路段</button>
+    </div>
+  </div>
+
+  <div class="card">
     <div class="card-h"><span class="t">常遇介入地点提醒</span>
       <button class="sw ${h.on?'on':''}" onclick="A.hotAll()" aria-label="介入地点提醒"><i></i></button></div>
     <div class="sub" style="margin:-4px 0 10px">接近下列地点 ${h.radius} m 时，车机 HUD 与 App 同时提醒接管，并建议提前切换人工驾驶。</div>
@@ -1652,7 +1849,7 @@ function viewReport(){
       <div style="width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;
         background:rgba(255,176,46,.12);color:var(--warn)">${ic('pin',16)}</div>
       <div class="grow" onclick="A.hotSheet('${x.id}')"><div class="t2">${x.name}</div>
-        <div class="s2">${x.type} · 本周介入 ${x.n} 次 · 距当前位置 ${x.dist} km</div></div>
+        <div class="s2">${x.type} · 本周介入 ${x.n} 次 · 距当前位置 ${x.dist} km${x.avoid?' · 已避开':''}</div></div>
       <button class="sw sm ${x.on?'on':''}" onclick="A.hotToggle('${x.id}')" aria-label="提醒开关"><i></i></button>
     </div>`).join('')}
     <p class="note" style="margin-top:10px">${h.on?'提醒已开启，导航中或后台常驻时生效；单个地点可单独静音。':'提醒已关闭，位置数据仍会用于周报分析。'}</p>

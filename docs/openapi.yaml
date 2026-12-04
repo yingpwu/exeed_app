@@ -23,6 +23,7 @@ tags:
   - name: key
   - name: security
   - name: report
+  - name: navigation
   - name: message
 
 security:
@@ -1463,6 +1464,12 @@ paths:
                         lon: { type: number }
                         distanceKm: { type: number, description: 距当前位置 }
                         alertEnabled: { type: boolean }
+                        segmentId: { type: string, description: 绑定的路段 ID，用于避开此路段 }
+                        segmentName: { type: string }
+                        detourKm: { type: number, description: 预估绕行里程 }
+                        avoid: { type: boolean, description: 是否已加入规避 }
+                        firstSeenAt: { type: string, format: date-time }
+                        lastSeenAt: { type: string, format: date-time }
 
   /vehicles/{vin}/adas/hotspots/settings:
     get:
@@ -1555,6 +1562,63 @@ paths:
                     properties:
                       hotspotId: { type: string }
                       alertEnabled: { type: boolean }
+
+  /vehicles/{vin}/navigation/route-preference:
+    get:
+      tags: [navigation]
+      summary: 读取路线偏好（介入热点规避）
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/RoutePreference'
+    put:
+      tags: [navigation]
+      summary: 修改路线偏好（避开此路段）
+      description: |
+        只影响路线规划阶段；行驶中遇到已规避路段仅提醒、不强制改道。
+        同步生效，不走 POST /commands，必须带 X-Control-Ticket。
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - $ref: '#/components/parameters/ControlTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                avoidHotspots: { type: boolean, description: 自动避开介入热点总开关 }
+                avoidSegmentIds:
+                  type: array
+                  maxItems: 20
+                  items: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/RoutePreference'
+                  warning:
+                    type: string
+                    description: 如 `route.detourTooLong`（绕行超过 3 倍代价或耗时 +15 min）
+        '400':
+          description: 参数非法（40002 param.invalid）
+        '401':
+          description: 缺少或过期 controlTicket（40103）
 
   # ==================== 消息 ====================
   /messages:
@@ -1996,6 +2060,24 @@ components:
         read: { type: boolean }
         at: { type: string, format: date-time }
         deeplink: { type: string }
+
+    RoutePreference:
+      type: object
+      description: 路线偏好——自动避开人工介入热点路段
+      properties:
+        avoidHotspots: { type: boolean, description: 总开关，关闭后保留勾选但不生效 }
+        avoidSegmentIds:
+          type: array
+          maxItems: 20
+          items: { type: string }
+        estimate:
+          type: object
+          description: 服务端按当前偏好重算的示例路线，前端只读展示
+          properties:
+            baseKm: { type: number }
+            distanceKm: { type: number }
+            durationMin: { type: integer }
+            detourKm: { type: number }
 
     Scene:
       type: object

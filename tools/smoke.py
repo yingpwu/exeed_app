@@ -166,7 +166,30 @@ def main():
         time.sleep(1.5)
         check("提高上限功率回升", (ev("S.charge.power") or 0) > 60, ev("S.charge.power"))
 
-        total = 32
+        # --- 介入热点地图 / 路线偏好 ---
+        cdp.call("Page.navigate", url="file:///" + APP.replace("\\", "/") + "#report")
+        time.sleep(1.4)
+        check("介入热点地图存在", ev("!!document.querySelector('.hotmap')") is True)
+        check("地图标记数=热点数", ev("document.querySelectorAll('.hotmap g[onclick]').length") == 5,
+              ev("document.querySelectorAll('.hotmap g[onclick]').length"))
+        check("默认规避 1 段", ev("hotAvoidStat().n") == 1, ev("hotAvoidStat().n"))
+        ev("A.hotSheet('h2')")
+        time.sleep(0.5)
+        check("热点详情含避开开关", "避开此路段" in (ev("document.getElementById('sheetBody').innerText") or ""))
+        ev("A.hotAvoid('h2')")
+        time.sleep(1.5)
+        check("避开此路段生效", ev("S.drive.hotspot.list.find(x=>x.id==='h2').avoid") is True
+              and ev("hotAvoidStat().n") == 2, ev("hotAvoidStat().n"))
+        check("路线里程随之增加", "已避开 2 段" in (ev("document.body.innerText") or ""),
+              ev("hotAvoidStat().kmAll"))
+        ev("A.closeSheet();A.routePref()")
+        time.sleep(1.5)
+        check("总开关关闭后不再规避", ev("hotAvoidStat().n") == 0 and "未启用规避" in (ev("document.body.innerText") or ""))
+        ev("A.routePref()")
+        time.sleep(1.5)
+        check("重新开启恢复规避", ev("hotAvoidStat().n") == 2)
+
+        total = 39
         print("\n结果：%d 通过 / %d 失败" % (total - len(fails), len(fails)))
         sys.exit(1 if fails else 0)
     finally:
