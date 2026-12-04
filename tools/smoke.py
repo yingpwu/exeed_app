@@ -72,7 +72,33 @@ def main():
         check("钥匙页车型文案", "增程 1.5T 后驱" in txt)
         check("旧文案已移除", "增程 Max 四驱" not in txt)
 
-        total = 9
+        # --- 驾驶报告 ---
+        cdp.call("Page.navigate", url="file:///" + APP.replace("\\", "/") + "#report")
+        time.sleep(1.4)
+        txt = ev("document.body.innerText") or ""
+        check("报告页五个板块齐全", all(k in txt for k in
+              ("驾驶周报", "常用路线能耗", "智驾报告", "人工介入分析", "常遇介入地点提醒")), txt[:200])
+        check("第六个 Tab 存在", ev("document.querySelectorAll('#tabs button').length") == 6,
+              ev("document.querySelectorAll('#tabs button').length"))
+        check("报告页无脚本报错", ev("typeof viewReport==='function' && typeof S.drive==='object'"))
+
+        ev("A.hotToggle('h1')")
+        time.sleep(0.4)
+        check("单点提醒可静音", ev("S.drive.hotspot.list.find(x=>x.id==='h1').on") is False,
+              ev("JSON.stringify(S.drive.hotspot.list.map(x=>x.on))"))
+        ev("A.hotRadius(500)")
+        time.sleep(0.4)
+        check("提醒半径生效", ev("S.drive.hotspot.radius") == 500, ev("S.drive.hotspot.radius"))
+        ev("A.hotAll()")
+        time.sleep(1.4)
+        check("总开关可关闭", ev("S.drive.hotspot.on") is False, ev("S.drive.hotspot.on"))
+
+        ev("A.routeSheet('r1')")
+        time.sleep(0.4)
+        sheet = ev("document.querySelector('#sheetBody').innerText") or ""
+        check("路线详情含分段能耗", "分段能耗" in sheet and "起步 · 冷车" in sheet, sheet[:120])
+
+        total = 16
         print("\n结果：%d 通过 / %d 失败" % (total - len(fails), len(fails)))
         sys.exit(1 if fails else 0)
     finally:

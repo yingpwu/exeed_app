@@ -22,6 +22,7 @@ tags:
   - name: energy
   - name: key
   - name: security
+  - name: report
   - name: message
 
 security:
@@ -964,6 +965,408 @@ paths:
                       maxDurationSec: { type: integer, example: 300 }
         '409':
           $ref: '#/components/responses/Error'
+
+  # ==================== 消息 ====================
+  # ==================== 驾驶报告 / 智驾 ====================
+  /vehicles/{vin}/reports/driving/weekly:
+    get:
+      tags: [report]
+      summary: 驾驶行为周报
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: weekStart
+          in: query
+          description: 周一日期，省略取当前自然周
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      weekStart: { type: string, format: date }
+                      distanceKm: { type: number }
+                      energyKwhPer100: { type: number }
+                      score: { type: integer, minimum: 0, maximum: 100 }
+                      scoreDeltaPct: { type: number, description: 与上周对比，负数为改善 }
+                      events:
+                        type: object
+                        properties:
+                          hardAccel: { type: integer }
+                          hardBrake: { type: integer }
+                          hardTurn: { type: integer }
+                          speeding: { type: integer }
+                      energyMix:
+                        type: array
+                        description: 各场景能耗占比，合计 100
+                        items:
+                          type: object
+                          properties:
+                            scene: { type: string, enum: [city, highway, congestion, uphill] }
+                            pct: { type: number }
+                      daily:
+                        type: array
+                        description: 近 7 日里程，周一为首
+                        items:
+                          type: object
+                          properties:
+                            date: { type: string, format: date }
+                            distanceKm: { type: number }
+                      advice:
+                        type: array
+                        items: { type: string }
+
+  /vehicles/{vin}/reports/driving/events:
+    get:
+      tags: [report]
+      summary: 驾驶行为事件明细
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: type
+          in: query
+          schema: { type: string, enum: [hard_accel, hard_brake, hard_turn, speeding] }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        type: { type: string }
+                        occurredAt: { type: string, format: date-time }
+                        speedKph: { type: number }
+                        accelG: { type: number }
+                        lat: { type: number }
+                        lon: { type: number }
+                        roadName: { type: string }
+
+  /vehicles/{vin}/routes/frequent:
+    get:
+      tags: [report]
+      summary: 常用路线与能耗
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: days
+          in: query
+          description: 统计窗口，默认 7
+          schema: { type: integer, default: 7, minimum: 1, maximum: 90 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        routeId: { type: string }
+                        from: { type: string }
+                        to: { type: string }
+                        distanceKm: { type: number }
+                        trips: { type: integer }
+                        energyKwhPer100: { type: number }
+                        baselineKwhPer100: { type: number, description: 同路线历史基线 }
+                        polyline: { type: string, description: Google encoded polyline }
+
+  /vehicles/{vin}/routes/{routeId}/energy:
+    get:
+      tags: [report]
+      summary: 单条路线分段能耗
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: routeId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      routeId: { type: string }
+                      segments:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            label: { type: string, description: 起步 · 冷车 / 城区 / 快速路 }
+                            distanceKm: { type: number }
+                            energyKwhPer100: { type: number }
+                      baselineKwhPer100: { type: number }
+                      suggestion: { type: string }
+  /vehicles/{vin}/adas/report:
+    get:
+      tags: [report]
+      summary: 智驾使用报告
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      adasDistanceKm: { type: number }
+                      ratioPct: { type: number, description: 智驾里程占比 }
+                      noaDistanceKm: { type: number }
+                      autoParkCount: { type: integer }
+                      avgKmPerTakeover: { type: number, description: 平均无接管里程 }
+                      ratioDeltaPct: { type: number, description: 与上月对比 }
+                      daily:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            date: { type: string, format: date }
+                            adasKm: { type: number }
+
+  /vehicles/{vin}/adas/takeover-summary:
+    get:
+      tags: [report]
+      summary: 人工介入分析汇总
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: days
+          in: query
+          schema: { type: integer, default: 7, minimum: 1, maximum: 90 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      total: { type: integer }
+                      per100km: { type: number }
+                      plannedPct: { type: number, description: 预判式介入占比 }
+                      reasons:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            reason: { type: string, enum: [cut_in, construction, ramp_merge, rain, lane_fade, roundabout] }
+                            count: { type: integer }
+
+  /vehicles/{vin}/adas/takeovers:
+    get:
+      tags: [report]
+      summary: 人工介入事件明细
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        occurredAt: { type: string, format: date-time }
+                        lat: { type: number }
+                        lon: { type: number }
+                        place: { type: string }
+                        reason: { type: string }
+                        speedKph: { type: number }
+                        planned: { type: boolean, description: true 为提前接管，false 为紧急接管 }
+                        hotspotId: { type: string }
+
+  /vehicles/{vin}/adas/hotspots:
+    get:
+      tags: [report]
+      summary: 常遇介入地点
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: days
+          in: query
+          schema: { type: integer, default: 30, minimum: 7, maximum: 90 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        hotspotId: { type: string }
+                        name: { type: string }
+                        reason: { type: string }
+                        count: { type: integer }
+                        lat: { type: number }
+                        lon: { type: number }
+                        distanceKm: { type: number, description: 距当前位置 }
+                        alertEnabled: { type: boolean }
+
+  /vehicles/{vin}/adas/hotspots/settings:
+    get:
+      tags: [report]
+      summary: 介入提醒设置
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      enabled: { type: boolean }
+                      radiusM: { type: integer, minimum: 100, maximum: 1000 }
+                      channel:
+                        type: array
+                        items: { type: string, enum: [hud, app_push, voice] }
+    put:
+      tags: [report]
+      summary: 修改介入提醒设置
+      description: 设置类写操作，需携带 X-Control-Ticket。
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - $ref: '#/components/parameters/ControlTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled: { type: boolean }
+                radiusM: { type: integer, minimum: 100, maximum: 1000 }
+                channel:
+                  type: array
+                  items: { type: string, enum: [hud, app_push, voice] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      enabled: { type: boolean }
+                      radiusM: { type: integer }
+
+  /vehicles/{vin}/adas/hotspots/{hotspotId}:
+    put:
+      tags: [report]
+      summary: 单个介入地点静音 / 恢复
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - $ref: '#/components/parameters/ControlTicket'
+        - name: hotspotId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [alertEnabled]
+              properties:
+                alertEnabled: { type: boolean }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    type: object
+                    properties:
+                      hotspotId: { type: string }
+                      alertEnabled: { type: boolean }
 
   # ==================== 消息 ====================
   /messages:

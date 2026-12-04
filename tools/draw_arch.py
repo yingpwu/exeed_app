@@ -74,7 +74,7 @@ p.append(t(1140, 72, "Powered by yingpwu", 11, "#46586B", 400, "end"))
 
 # ---------- 五层卡片 ----------
 LAYERS = [
-    (100, 136, "① 视图层 · View", "顶部一键场景条 + 底部 5 Tab；hash 路由直达；纯模板字符串整块渲染", C1),
+    (100, 136, "① 视图层 · View", "顶部一键场景条 + 底部 6 Tab；hash 路由直达；纯模板字符串整块渲染", C1),
     (260, 120, "② 动作层 · A.*", "语义动作：只决定做什么，不画界面、也不直接发请求", C2),
     (404, 120, "③ 指令管道 · exec()", "所有控车动作的唯一入口：加锁 → 下发 → 回写 → 提示 → 落库", C3),
     (548, 130, "④ 适配层 · CarAdapter", "唯一与车对接的地方，切通道不改一行视图", C4),
@@ -88,12 +88,12 @@ for y, h, title, sub, color in LAYERS:
 
 # ---------- 行 1：五个视图 ----------
 VIEWS = [("首页", "viewHome()"), ("控车", "viewControl()"), ("充电", "viewCharge()"),
-         ("钥匙", "viewKey()"), ("安防", "viewSec()")]
+         ("报告", "viewReport()"), ("钥匙", "viewKey()"), ("安防", "viewSec()")]
 for i, (name, fn) in enumerate(VIEWS):
-    x = 154 + i * 130
-    p.append(r(x, 162, 120, 52, CHIP, CHIP_STROKE, 10))
-    p.append(t(x + 14, 184, name, 13, TITLE, 600, font=FONT))
-    p.append(t(x + 14, 202, fn, 10.2, FAINT))
+    x = 154 + i * 110
+    p.append(r(x, 162, 100, 52, CHIP, CHIP_STROKE, 10))
+    p.append(t(x + 12, 184, name, 13, TITLE, 600, font=FONT))
+    p.append(t(x + 12, 202, fn, 9.2, FAINT))
 p.append(t(166, 228, "顶部一键场景条：通勤出发 / 露营 / 洗车 / 接娃 / 小憩 —— 一次批量下发一组指令", 10.6, FAINT, font=FONT))
 
 # ---------- 行 2：动作层 ----------
@@ -150,10 +150,10 @@ p.append('<text x="96" y="470" transform="rotate(-90 96 470)" font-family="%s" f
 # ---------- 右列：外围配套 ----------
 CARDS = [
     (100, 136, "交付形态", C1, ["exeed-app.html · 单文件", "≈147 KB · 零外部依赖", "离线可开 · 可发布 doubao.link"]),
-    (260, 120, "指令命名约定", C2, ["doors.lock · windows.set", "climate.seat.set · charge.start", "sentry.set · vehicle.find", "与 CarAdapter.send 严格对齐"]),
+    (260, 120, "指令命名约定", C2, ["doors.lock · windows.set", "adas.hotspot.set · nav.route", "sentry.set · vehicle.find", "与 CarAdapter.send 严格对齐"]),
     (404, 120, "并发与批量", C3, ["exec.busy 同时只放行一条", "四窗连发会被丢弃", "→ 批量 window_set_all", "A.winAll(v) 一次写四窗"]),
-    (548, 130, "docs/ 接口契约", C4, ["OpenAPI 3.0.3 · 35 paths", "三段式鉴权 → controlTicket", "202 + commandId 轮询 20s", "统一响应包 + 错误码表"]),
-    (702, 120, "tools/ 工程链", C5, ["shot.py · 430×932@2x 截图", "build_hero.py · 底图内联", "smoke.py · 9 项回归"]),
+    (548, 130, "docs/ 接口契约", C4, ["OpenAPI 3.0.3 · 45 paths", "三段式鉴权 → controlTicket", "202 + commandId 轮询 20s", "统一响应包 + 错误码表"]),
+    (702, 120, "tools/ 工程链", C5, ["shot.py · 430×932@2x 截图", "build_hero.py · 底图内联", "smoke.py · 16 项回归"]),
 ]
 for y, h, title, color, lines in CARDS:
     p.append(r(RX, y, RW, h, "#0C1218", "#1A2530", 12, ' stroke-dasharray="4 4"'))
@@ -184,3 +184,4 @@ out.mkdir(parents=True, exist_ok=True)
 )
 
 print("ok ->", out / "architecture.svg")
+

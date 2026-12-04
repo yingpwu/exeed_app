@@ -11,7 +11,8 @@ docs/
 ├─ 04-digital-key.md      数字钥匙、临时分享、BLE/NFC 握手
 ├─ 05-security-camera.md  哨兵、电子围栏、告警、千里眼视频流
 ├─ 06-push-events.md      事件推送（MQTT / Webhook / 厂商通道）
-└─ openapi.yaml           OpenAPI 3.0.3 机器可读定义（35 条路径 / 37 个操作 / 21 个 schema）
+├─ 07-driving-report.md   驾驶周报、路线能耗、智驾报告、人工介入、介入地点提醒
+└─ openapi.yaml           OpenAPI 3.0.3 机器可读定义（45 条路径 / 48 个操作 / 21 个 schema）
 ```
 
 ---
@@ -309,5 +310,16 @@ const CarAdapter = {
 | GET | `/vehicles/{vin}/security/clips/{eventId}/url` | 事件录像地址 | 05 |
 | GET | `/vehicles/{vin}/security/cameras` | 摄像头列表 | 05 |
 | POST | `/vehicles/{vin}/security/cameras/{camId}/stream-token` | 千里眼取流 | 05 |
+| GET | `/vehicles/{vin}/reports/driving/weekly` | 驾驶行为周报 | 07 |
+| GET | `/vehicles/{vin}/reports/driving/events` | 行为事件明细 | 07 |
+| GET | `/vehicles/{vin}/routes/frequent` | 常用路线能耗 | 07 |
+| GET | `/vehicles/{vin}/routes/{routeId}/energy` | 路线分段能耗 | 07 |
+| GET | `/vehicles/{vin}/adas/report` | 智驾报告 | 07 |
+| GET | `/vehicles/{vin}/adas/takeover-summary` | 人工介入汇总 | 07 |
+| GET | `/vehicles/{vin}/adas/takeovers` | 介入事件明细 | 07 |
+| GET | `/vehicles/{vin}/adas/hotspots` | 常遇介入地点 | 07 |
+| GET | `/vehicles/{vin}/adas/hotspots/settings` | 介入提醒设置 | 07 |
+| PUT | `/vehicles/{vin}/adas/hotspots/settings` | 修改提醒设置 | 07 |
+| PUT | `/vehicles/{vin}/adas/hotspots/{hotspotId}` | 单点静音 | 07 |
 | POST | `/push/subscriptions` | 推送订阅 | 06 |
 | GET | `/messages` | 消息中心 | 06 |

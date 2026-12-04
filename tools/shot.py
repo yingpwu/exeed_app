@@ -27,6 +27,12 @@ VIEWS = [
     ("charge", "03-charge"),
     ("key", "04-key"),
     ("sec", "05-security"),
+    ("report", "06-report"),
+]
+
+# 额外滚动截图：(hash, 目标卡片序号, 文件名) —— 报告页下半屏
+SCROLLS = [
+    ("report", 3, "07-report-adas"),
 ]
 
 
@@ -112,10 +118,25 @@ def main():
         cdp.call("Runtime.evaluate", expression="window.scrollTo(0, document.body.scrollHeight)")
         time.sleep(0.6)
         shot = cdp.call("Page.captureScreenshot", format="png", captureBeyondViewport=False)
-        path = os.path.join(OUT, "06-footer.png")
+        path = os.path.join(OUT, "08-footer.png")
         with open(path, "wb") as f:
             f.write(base64.b64decode(shot["data"]))
         print("saved", path)
+
+        # 报告页下半屏：智驾 / 介入 / 热点
+        for key, idx, name in SCROLLS:
+            cdp.call("Page.navigate", url="file:///" + APP.replace("\\", "/") + "#" + key)
+            time.sleep(1.4)
+            cdp.call("Runtime.evaluate", expression=(
+                "(()=>{const c=document.querySelectorAll('.view .card')[%d];"
+                "window.scrollTo(0, c.offsetTop - 132);})()" % idx
+            ))
+            time.sleep(0.7)
+            shot = cdp.call("Page.captureScreenshot", format="png", captureBeyondViewport=False)
+            path = os.path.join(OUT, name + ".png")
+            with open(path, "wb") as f:
+                f.write(base64.b64decode(shot["data"]))
+            print("saved", path)
     finally:
         proc.terminate()
         try:
