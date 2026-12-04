@@ -9,7 +9,7 @@
 - 入口文件：`exeed-app.html`（自包含，无外部依赖，可离线打开）
 - 演示数据：全部本地模拟，指令带 0.4–0.9s 模拟时延
 - 设计：深色科技风，430px 移动端布局，适配安全区
-- 深链：`exeed-app.html#home|#control|#charge|#key|#sec` 直达对应 Tab
+- 深链：`exeed-app.html#home|#control|#charge|#report|#key|#sec` 直达对应 Tab
 - 代码仓库：`git@github.com:yingpwu/exeed_app.git`（GitHub: yingpwu/exeed_app）
 
 ## 功能预览
@@ -151,6 +151,8 @@ npx @redocly/cli preview-docs docs/openapi.yaml
 | `charge_start` / `charge_limit` / `charge_sched` | `charge.start` / `PUT /charging/limit` / `PUT /charging/schedule` |
 | `sentry` / `geofence` | `sentry.set` / `PUT /security/geofence` |
 | `key_prox` / `key_away` | `key.proximity.set` / `key.awayLock.set` |
+| `hotspot_on` / `hotspot_radius` / `hotspot_mute` | `PUT /adas/hotspots/settings`（总开关 + 半径）/ `PUT /adas/hotspots/{hotspotId}`（单点静音） |
+| `nav_to` | `nav.route`（发起导航）/ `nav.poi`（地点详情） |
 
 原型草案（保留作参考）：
 
