@@ -354,7 +354,7 @@ paths:
   /vehicles/{vin}/scenes:
     get:
       tags: [control]
-      summary: 场景列表
+      summary: 场景列表（含自定义，按 order 升序）
       parameters:
         - $ref: '#/components/parameters/Vin'
       responses:
@@ -369,6 +369,101 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Scene'
+    post:
+      tags: [control]
+      summary: 新建自定义场景
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - $ref: '#/components/parameters/ControlTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, steps]
+              properties:
+                name: { type: string, maxLength: 8 }
+                order: { type: integer, description: 省略则追加到末尾 }
+                steps:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    properties:
+                      cmd: { type: string, example: climate.set }
+                      params: { type: object }
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/Scene'
+
+  /vehicles/{vin}/scenes/{sceneId}:
+    put:
+      tags: [control]
+      summary: 修改场景（改名 / 改动作 / 调顺序）
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: sceneId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/ControlTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 8 }
+                order: { type: integer }
+                steps:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      cmd: { type: string }
+                      params: { type: object }
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  data:
+                    $ref: '#/components/schemas/Scene'
+    delete:
+      tags: [control]
+      summary: 删除自定义场景（内置场景只允许改名与调序）
+      parameters:
+        - $ref: '#/components/parameters/Vin'
+        - name: sceneId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/ControlTicket'
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+        '403':
+          description: 内置场景不可删除，返回 scene.builtin
 
   /vehicles/{vin}/scenes/{sceneId}/execute:
     post:
@@ -1852,10 +1947,15 @@ components:
 
     Scene:
       type: object
+      required: [sceneId, name]
       properties:
-        sceneId: { type: string, enum: [commute, camp, wash, pickup, nap] }
-        name: { type: string }
-        custom: { type: boolean }
+        sceneId:
+          type: string
+          description: 内置场景用固定 ID（commute/camp/wash/pickup/nap），自定义场景为服务端生成
+          example: commute
+        name: { type: string, maxLength: 8, description: 展示名，最多 8 个字 }
+        custom: { type: boolean, description: true 表示用户自建 }
+        order: { type: integer, description: 顶部场景条的排列序号，从 0 开始 }
         steps:
           type: array
           items:
@@ -1863,6 +1963,7 @@ components:
             properties:
               cmd: { type: string }
               params: { type: object }
+        updatedAt: { type: string, format: date-time }
 
     CommandRequest:
       type: object

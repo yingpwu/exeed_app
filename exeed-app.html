@@ -56,10 +56,15 @@ header{
 .dot{width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--acc);flex:0 0 auto}
 .ghost{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:var(--dim);
   border:1px solid var(--line);background:rgba(255,255,255,.03)}
-.tabstrip{display:flex;gap:4px;padding:0 12px 10px;overflow-x:auto;scrollbar-width:none}
-.tabstrip::-webkit-scrollbar{display:none}
-.ts{padding:6px 12px;border-radius:99px;font-size:12px;color:var(--dim);white-space:nowrap;border:1px solid transparent}
+.tabstrip{display:flex;align-items:center;gap:6px;padding:0 12px 10px}
+.strip{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(90deg,#000 90%,rgba(0,0,0,.2));mask-image:linear-gradient(90deg,#000 90%,rgba(0,0,0,.2))}
+.strip::-webkit-scrollbar{display:none}
+.ts{padding:6px 12px;border-radius:99px;font-size:12px;color:var(--dim);white-space:nowrap;border:1px solid transparent;flex:0 0 auto}
 .ts.on{color:#03231d;background:var(--acc);font-weight:600;box-shadow:0 4px 18px rgba(0,229,192,.25)}
+.ts.cfg{display:inline-flex;align-items:center;gap:4px;color:var(--dim);border:1px dashed var(--line2);
+  padding-left:10px;padding-right:10px}
+.ts.cfg:active{color:var(--acc);border-color:rgba(0,229,192,.4)}
 
 /* ===== 布局块 ===== */
 .view{padding:16px 16px 8px;animation:fade .28s ease}
@@ -109,6 +114,22 @@ header{
 .btn:active{transform:scale(.98)}
 .btn.dim{color:var(--dim)}
 .btn.danger{background:rgba(255,93,98,.12);border-color:rgba(255,93,98,.3);color:#ff9b9e}
+.btn.xs{padding:7px 10px;font-size:12px;border-radius:10px}
+.btn.xs:disabled{opacity:.32}
+.btn.xs:disabled:active{transform:none}
+
+/* 文本输入 / 下拉（场景编辑） */
+.inp,.sel{width:100%;background:#0e1a22;border:1px solid var(--line2);color:var(--txt);border-radius:11px;
+  padding:11px 12px;font-size:13px;font-family:inherit;outline:none;-webkit-appearance:none;appearance:none}
+.inp::placeholder{color:var(--dim2)}
+.inp:focus,.sel:focus{border-color:rgba(0,229,192,.5);box-shadow:0 0 0 3px rgba(0,229,192,.12)}
+.sel.sm{padding:8px 26px 8px 10px;font-size:12px;border-radius:9px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%238698a5' stroke-width='2.4'><path d='M6 9l6 6 6-6'/></svg>");
+  background-repeat:no-repeat;background-position:right 9px center;background-color:#0e1a22}
+.sel option{background:#0e1a22;color:var(--txt)}
+/* 场景管理列表：比默认行更紧凑，5 条 + 新建按钮一屏放得下 */
+.sc-list .row{padding:8px 0}
+.sc-list .s2{margin-top:2px;line-height:1.45}
 
 /* 开关 */
 .sw{width:46px;height:27px;border-radius:99px;background:#26343d;position:relative;transition:.22s;flex:0 0 auto;
@@ -392,7 +413,15 @@ const DEFAULT={
       {id:'h3',name:'星海广场环岛',type:'环岛',n:2,dist:5.1,on:false}
     ]}
   },
-  adapter:{mode:'mock',base:'https://api.example.com/v1'}
+  adapter:{mode:'mock',base:'https://api.example.com/v1'},
+  /* 一键场景：可在「配置」里改名、加删动作、调顺序，存 localStorage */
+  scenes:[
+    {id:'s1',name:'通勤出发',cfg:{climate:{temp:22,fan:3,mode:'face'},seat:{l:1},wheel:true,lock:true}},
+    {id:'s2',name:'露营模式',cfg:{climate:{temp:26,fan:1,mode:'face'},windows:10,sunroof:60,lock:false}},
+    {id:'s3',name:'洗车模式',cfg:{windows:0,sunroof:0,lock:true}},
+    {id:'s4',name:'接娃等候',cfg:{climate:{temp:24,fan:2,mode:'face'},seat:{r:-2},lock:true}},
+    {id:'s5',name:'车内小憩',cfg:{climate:{temp:25,fan:1,mode:'face'},windows:5,sunroof:20}}
+  ]
 };
 let S=load();
 function load(){
@@ -612,9 +641,137 @@ const A={
   },
 
   /* --- 场景编排 --- */
-  scene(k){
-    const sc=SCENES[k];
-    exec('scene_'+k,'正在执行「'+sc.n+'」…',()=>{sc.run();},'「'+sc.n+'」已执行 · '+sc.d);
+  scene(id){
+    const sc=S.scenes.find(x=>x.id===id); if(!sc)return;
+    exec('scene_'+id,'正在执行「'+sc.name+'」…',()=>{applyScene(sc.cfg);},'「'+sc.name+'」已执行');
+  },
+  sceneManage(){
+    const rows=S.scenes.map((sc,i)=>`<div class="row">
+      <div class="grow" onclick="A.sceneEdit('${sc.id}')">
+        <div class="t2">${sc.name}</div>
+        <div class="s2">${sceneDesc(sc.cfg)}</div>
+      </div>
+      <button class="btn xs" onclick="A.sceneMove('${sc.id}',-1)" ${i===0?'disabled':''}>↑</button>
+      <button class="btn xs" onclick="A.sceneMove('${sc.id}',1)" ${i===S.scenes.length-1?'disabled':''}>↓</button>
+      <button class="btn xs" onclick="A.sceneEdit('${sc.id}')">编辑</button>
+    </div>`).join('');
+    openSheet('一键场景',`
+      <p class="sub" style="margin:-6px 0 4px">点场景名改名或改动作；顶部场景条按此顺序排列。</p>
+      <div class="sc-list">${rows}</div>
+      <button class="btn wide pri" style="margin-top:10px" onclick="A.sceneNew()">+ 新建场景</button>
+    `);
+  },
+  sceneMove(id,dir){
+    const i=S.scenes.findIndex(x=>x.id===id),j=i+dir;
+    if(i<0||j<0||j>=S.scenes.length)return;
+    const t=S.scenes[i];S.scenes[i]=S.scenes[j];S.scenes[j]=t;
+    save();render();this.sceneManage();
+  },
+  sceneNew(){ this.sceneEdit('__new'); },
+  scToggle(el,row){ el.classList.toggle('on');
+    const r=document.getElementById(row); if(r)r.style.display=el.classList.contains('on')?'flex':'none'; },
+  sceneEdit(id){
+    const isNew=id==='__new';
+    const sc=isNew?{id:'__new',name:'新场景',cfg:structuredClone(SCENE_DRAFT)}:S.scenes.find(x=>x.id===id);
+    if(!sc)return;
+    const cfg=sc.cfg||{};
+    const seq=(a,b,s)=>Array.from({length:Math.floor((b-a)/s)+1},(_,k)=>a+k*s);
+    const opts=(arr,cur,lab)=>arr.map(v=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${lab(v)}</option>`).join('');
+    const seatLab=v=>v===''?'不改变':(v>0?'加热 '+v:'通风 '+Math.abs(v));
+    openSheet(isNew?'新建场景':'编辑场景',`
+      <div class="sub">场景名称（最多 8 个字）</div>
+      <input class="inp" id="scName" maxlength="8" value="${sc.name}" placeholder="例如 露营模式">
+
+      <div class="sub" style="margin:16px 0 0">执行动作 · 关掉的项不会下发</div>
+
+      <div class="row">
+        <div class="grow"><div class="t2">空调</div><div class="s2">开启并设定温度、风量</div></div>
+        <button class="sw ${cfg.climate?'on':''}" id="swClimate" onclick="A.scToggle(this,'cvClimate')"><i></i></button>
+      </div>
+      <div class="row" id="cvClimate" style="display:${cfg.climate?'flex':'none'};padding-top:0;gap:8px">
+        <select class="sel sm" id="scTemp">${opts(seq(18,32,1),cfg.climate?cfg.climate.temp:24,v=>v+' °C')}</select>
+        <select class="sel sm" id="scFan">${opts(seq(1,7,1),cfg.climate?cfg.climate.fan:3,v=>v+' 档')}</select>
+      </div>
+
+      <div class="row" style="padding-bottom:2px">
+        <div class="grow"><div class="t2">座椅</div><div class="s2">主驾 / 副驾 加热与通风</div></div>
+      </div>
+      <div class="row" style="padding-top:0;gap:8px">
+        <select class="sel sm" id="scSeatL">${opts(['',1,2,3,-1,-2,-3],cfg.seat&&cfg.seat.l!==undefined?cfg.seat.l:'',seatLab)}</select>
+        <select class="sel sm" id="scSeatR">${opts(['',1,2,3,-1,-2,-3],cfg.seat&&cfg.seat.r!==undefined?cfg.seat.r:'',seatLab)}</select>
+      </div>
+
+      <div class="row">
+        <div class="grow"><div class="t2">方向盘加热</div><div class="s2">冬季上车即热</div></div>
+        <button class="sw ${cfg.wheel?'on':''}" id="swWheel"><i></i></button>
+      </div>
+
+      <div class="row">
+        <div class="grow"><div class="t2">车窗</div><div class="s2">四窗统一开度</div></div>
+        <select class="sel sm" id="scWin" style="max-width:150px">
+          ${opts(['',0,5,10,100],cfg.windows===undefined?'':cfg.windows,v=>v===''?'不改变':v===0?'全关':v>=100?'全开':'留缝 '+v+'%')}
+        </select>
+      </div>
+
+      <div class="row">
+        <div class="grow"><div class="t2">天窗</div><div class="s2">开度百分比</div></div>
+        <select class="sel sm" id="scSun" style="max-width:150px">
+          ${opts(['',0,20,40,60,100],cfg.sunroof===undefined?'':cfg.sunroof,v=>v===''?'不改变':v===0?'关闭':v+'%')}
+        </select>
+      </div>
+
+      <div class="row">
+        <div class="grow"><div class="t2">车门</div><div class="s2">上锁或解锁</div></div>
+        <select class="sel sm" id="scLock" style="max-width:150px">
+          <option value="" ${cfg.lock===undefined?'selected':''}>不改变</option>
+          <option value="1" ${cfg.lock===true?'selected':''}>上锁</option>
+          <option value="0" ${cfg.lock===false?'selected':''}>解锁</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <div class="grow"><div class="t2">前风挡除霜</div><div class="s2">雨天与冬季除雾</div></div>
+        <button class="sw ${cfg.defrost?'on':''}" id="swDefrost"><i></i></button>
+      </div>
+
+      <div class="row">
+        <div class="grow"><div class="t2">哨兵模式</div><div class="s2">离车后监控车身异常</div></div>
+        <button class="sw ${cfg.sentry?'on':''}" id="swSentry"><i></i></button>
+      </div>
+
+      <div class="grid3" style="margin-top:16px;gap:8px">
+        <button class="btn" onclick="A.closeSheet()">取消</button>
+        <button class="btn pri" onclick="A.sceneSave('${sc.id}')">${isNew?'创建':'保存'}</button>
+        ${isNew?`<button class="btn" disabled style="opacity:.35">删除</button>`
+               :`<button class="btn danger" onclick="A.sceneDel('${sc.id}')">删除</button>`}
+      </div>
+      <p class="note" style="margin-top:8px">场景只记录「做什么」，执行统一走指令管道。</p>
+    `);
+  },
+  sceneSave(id){
+    const name=(($('#scName')&&$('#scName').value)||'').trim().slice(0,8);
+    if(!name){toast('先给场景起个名字','err');return;}
+    const cfg={};
+    if($('#swClimate').classList.contains('on'))cfg.climate={temp:+$('#scTemp').value,fan:+$('#scFan').value,mode:'face'};
+    const sl=$('#scSeatL').value,sr=$('#scSeatR').value;
+    if(sl!==''||sr!==''){cfg.seat={}; if(sl!=='')cfg.seat.l=+sl; if(sr!=='')cfg.seat.r=+sr;}
+    if($('#swWheel').classList.contains('on'))cfg.wheel=true;
+    if($('#scWin').value!=='')cfg.windows=+$('#scWin').value;
+    if($('#scSun').value!=='')cfg.sunroof=+$('#scSun').value;
+    if($('#scLock').value!=='')cfg.lock=$('#scLock').value==='1';
+    if($('#swDefrost').classList.contains('on'))cfg.defrost=true;
+    if($('#swSentry').classList.contains('on'))cfg.sentry=true;
+    if(!Object.keys(cfg).length){toast('至少打开一项动作','err');return;}
+    if(id==='__new'){ S.scenes.push({id:'u'+Date.now().toString(36),name:name,cfg:cfg}); }
+    else{ const sc=S.scenes.find(x=>x.id===id); if(!sc)return; sc.name=name; sc.cfg=cfg; }
+    save(); closeSheet(); render(); toast('场景「'+name+'」已保存','ok');
+  },
+  sceneDel(id){
+    const sc=S.scenes.find(x=>x.id===id); if(!sc)return;
+    if(S.scenes.length<=1){toast('至少保留一个场景','err');return;}
+    confirmBox('删除场景','「'+sc.name+'」删除后不可恢复，顶部场景条会同步移除。','删除',()=>{
+      S.scenes=S.scenes.filter(x=>x.id!==id); save(); render(); toast('场景已删除','ok');
+    });
   },
 
   /* --- 驾驶报告 --- */
@@ -744,14 +901,37 @@ const A={
 };
 window.A=A;
 
-/* 场景定义 */
-const SCENES={
-  commute:{n:'通勤出发',d:'空调 22°C / 座椅加热 1 档',run(){S.climate.on=true;S.climate.temp=22;S.climate.fan=3;S.climate.mode='face';S.climate.seatL=1;S.climate.wheel=true;S.lock.locked=true;}},
-  camp:{n:'露营模式',d:'空调静音 / 车窗留缝 10% / 天窗开启',run(){S.climate.on=true;S.climate.temp=26;S.climate.fan=1;S.windows=[10,10,10,10];S.sunroof=60;S.lock.locked=false;}},
-  wash:{n:'洗车模式',d:'关窗 / 折耳 / 上锁 / 关闭雨刮',run(){S.windows=[0,0,0,0];S.sunroof=0;S.lock.locked=true;S.climate.defrost=false;}},
-  pick:{n:'接娃等候',d:'空调 24°C / 副驾通风 2 档',run(){S.climate.on=true;S.climate.temp=24;S.climate.fan=2;S.climate.seatR=-2;S.lock.locked=true;}},
-  sleep:{n:'车内小憩',d:'空调 25°C / 静音 / 车窗留缝',run(){S.climate.on=true;S.climate.temp=25;S.climate.fan=1;S.climate.mode='face';S.windows=[5,5,5,5];S.sunroof=20;}}
-};
+/* 一键场景：执行器 + 文案生成（场景本身存在 S.scenes，可自定义） */
+function applyScene(cfg){
+  if(!cfg)return;
+  if(cfg.climate){const c=cfg.climate;S.climate.on=true;
+    if(c.temp)S.climate.temp=c.temp; if(c.fan)S.climate.fan=c.fan; if(c.mode)S.climate.mode=c.mode;}
+  if(cfg.seat){ if(cfg.seat.l!==undefined)S.climate.seatL=cfg.seat.l;
+    if(cfg.seat.r!==undefined)S.climate.seatR=cfg.seat.r; }
+  if(cfg.wheel!==undefined)S.climate.wheel=!!cfg.wheel;
+  if(cfg.windows!==undefined)S.windows=[cfg.windows,cfg.windows,cfg.windows,cfg.windows];
+  if(cfg.sunroof!==undefined)S.sunroof=cfg.sunroof;
+  if(cfg.lock!==undefined)S.lock.locked=!!cfg.lock;
+  if(cfg.defrost!==undefined)S.climate.defrost=!!cfg.defrost;
+  if(cfg.sentry!==undefined)S.sec.sentry=!!cfg.sentry;
+}
+function sceneDesc(cfg){
+  const p=[];
+  if(!cfg)return '暂无动作';
+  if(cfg.climate)p.push('空调 '+cfg.climate.temp+'°C · '+cfg.climate.fan+' 档');
+  if(cfg.seat){
+    if(cfg.seat.l)p.push('主驾'+(cfg.seat.l>0?'加热':'通风')+Math.abs(cfg.seat.l)+'档');
+    if(cfg.seat.r)p.push('副驾'+(cfg.seat.r>0?'加热':'通风')+Math.abs(cfg.seat.r)+'档');
+  }
+  if(cfg.wheel)p.push('方向盘加热');
+  if(cfg.windows!==undefined)p.push(cfg.windows===0?'车窗全关':cfg.windows>=100?'车窗全开':'车窗留缝 '+cfg.windows+'%');
+  if(cfg.sunroof!==undefined)p.push(cfg.sunroof?'天窗 '+cfg.sunroof+'%':'天窗关闭');
+  if(cfg.lock===true)p.push('车门上锁'); if(cfg.lock===false)p.push('车门解锁');
+  if(cfg.defrost)p.push('前风挡除霜');
+  if(cfg.sentry)p.push('哨兵开启');
+  return p.join(' · ')||'暂无动作';
+}
+const SCENE_DRAFT={climate:{temp:24,fan:3,mode:'face'},lock:true};
 
 const API_MAP=`POST /vehicle/command
 {
@@ -1623,8 +1803,8 @@ function render(){
   $('#tabs').innerHTML=TABS.map(t=>`<button class="${v===t.v?'on':''}" onclick="A.go('${t.v}')">
     ${ic(t.i,20)}<span>${t.n}</span></button>`).join('');
   $('#tabstrip').innerHTML='<span class="ts" style="color:var(--dim2);pointer-events:none;padding-left:4px">一键场景</span>'
-    +Object.keys(SCENES).map(k=>
-    `<button class="ts" onclick="A.scene('${k}')">${SCENES[k].n}</button>`).join('');
+    +'<div class="strip">'+S.scenes.map(sc=>`<button class="ts" onclick="A.scene('${sc.id}')">${sc.name}</button>`).join('')+'</div>'
+    +`<button class="ts cfg" onclick="A.sceneManage()">${ic('gear',12)}<span>配置</span></button>`;
   requestAnimationFrame(()=>{
     if(v==='home'){drawCam(document.getElementById('camHome'),0);}
     if(v==='charge'){drawPower();drawWeek();}

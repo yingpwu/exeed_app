@@ -37,6 +37,13 @@
 | --- |
 | <img src="docs/images/09-share.png" width="250"> |
 
+顶部「一键场景」不再是写死的 5 个：点右侧「配置」可以改名、增删动作、调顺序，新建自己的场景（冬日暖车、充电等待…），改完立刻出现在场景条上，并存在本机：
+
+| 场景管理 | 场景编辑 |
+| --- | --- |
+| <img src="docs/images/10-scenes.png" width="250"> | <img src="docs/images/11-scene-edit.png" width="250"> |
+| 五个默认场景可改名、上下调序、删除；底部新建 | 场景名 + 空调温度风量、座椅加热通风、方向盘、车窗开度、天窗、车门、除霜、哨兵逐项开关 |
+
 截图由 [`tools/shot.py`](tools/shot.py) 生成（CDP 设定 430×932@2x 视口，逐个 hash 路由抓取），页面改版后重跑即可刷新：
 
 ```powershell
@@ -73,7 +80,7 @@ python tools\smoke.py
 | 钥匙 | 蓝牙/UWB 数字钥匙卡、靠近解锁、离车落锁、感应距离、临时钥匙分享（权限 + 有效期 + 6 位口令 + 二维码）、授权列表与使用记录 |
 | 安防 | 四路千里眼看车、哨兵模式（三档灵敏度）、事件模拟（靠近/位移/震动）、电子围栏半径、告警时间线 |
 
-一键场景：通勤出发、露营模式、洗车模式、接娃等候、车内小憩，每个场景批量下发一组指令。
+一键场景：默认「通勤出发、露营模式、洗车模式、接娃等候、车内小憩」五个，点右侧「配置」可改名、逐项开关空调/座椅/方向盘/车窗/天窗/车门/除霜/哨兵、调顺序、新建或删除，配置存本机。
 
 ## 架构分层
 
@@ -109,10 +116,11 @@ python tools\draw_arch.py
 3. `DEFAULT` / `S` / `save()`：车辆状态机，`localStorage` 持久化
 4. `CarAdapter.send(cmd, payload)`：**车控适配层**，`mock` 直接改本地状态，`http` 走真实网关
 5. `exec(cmd,label,fn,okText)`：统一指令管道（忙碌遮罩 → 下发 → 状态回写 → 提示 → 落库）
-6. `A.*`：所有动作，视图里的 `onclick` 只调这一层
+6. `A.*`：所有动作，视图里的 `onclick` 只调这一层（含 `sceneManage()` / `sceneEdit()` / `sceneSave()` 这套场景配置）
 7. `view*()`：六个视图，纯模板字符串渲染（`viewReport()` 的柱状图与堆叠条全部用 CSS，不依赖 Canvas）
 8. `buildWeekPoster()`：周报 9:16 长图，Canvas 2D 逐块绘制（评分环、能耗堆叠、7 日柱、行为与智驾指标），导出 PNG 走 `A.shareWeek()`
-9. `carHero()` / `drawCam()` / `drawPower()` / `drawWeek()`：实车线稿底图 + 热区、摄像头画面与图表，原生 Canvas/SVG
+9. `applyScene(cfg)` / `sceneDesc(cfg)`：场景执行器与文案生成，`S.scenes` 里存 `{id,name,cfg}`，顶部场景条与配置弹层都读它
+10. `carHero()` / `drawCam()` / `drawPower()` / `drawWeek()`：实车线稿底图 + 热区、摄像头画面与图表，原生 Canvas/SVG
 
 ## 接口文档
 
@@ -128,7 +136,7 @@ python tools\draw_arch.py
 | [docs/05-security-camera.md](docs/05-security-camera.md) | 哨兵模式、电子围栏、告警事件、千里眼取流 token、抓拍与事件录像 |
 | [docs/06-push-events.md](docs/06-push-events.md) | 订阅模型、消息结构、事件类型全表、Webhook 签名校验、MQTT topic、推送策略、消息中心 |
 | [docs/07-driving-report.md](docs/07-driving-report.md) | 驾驶周报与事件阈值口径、常用路线与分段能耗、智驾报告、人工介入汇总与明细、常遇介入地点与提醒设置、分享长图（客户端 Canvas + 服务端出图接口）、错误码、前端对接 |
-| [docs/openapi.yaml](docs/openapi.yaml) | OpenAPI 3.0.3 机器可读规范，46 条路径 / 49 个操作 / 21 个 schema |
+| [docs/openapi.yaml](docs/openapi.yaml) | OpenAPI 3.0.3 机器可读规范，47 条路径 / 52 个操作 / 21 个 schema |
 
 校验与预览：
 
@@ -190,7 +198,7 @@ POST {base}/vehicle/command
 
 - 车辆数据、能耗、告警、摄像头画面、驾驶报告均为本地模拟，千里眼是 Canvas 绘制的示意画面，接真实视频流需替换为 HLS / WebRTC 播放器。
 - PWA 安装（添加到桌面）需要 HTTPS 环境；本地 `file://` 打开只有页面功能，没有安装入口。
-- 场景编排为固定预设，暂不支持自定义组合。
+- 场景配置存在 `localStorage`，换设备/换浏览器不会同步；多端同步要接 `docs/02` 的 `GET/POST/PUT /scenes`。
 - 报告页的周报为静态样张（评分 86 / 里程 268.4 km），未与「今日用车」「行程」数据联动重算；介入提醒只做 UI 开关，不会真的触发定位与推送。
 - 分享长图由本机 Canvas 绘制，字体随设备变化（iOS 苹方 / 安卓思源），对外统一投放时建议走 `docs/07` 的服务端出图接口。
 
@@ -202,3 +210,4 @@ POST {base}/vehicle/command
 - OTA 升级包管理与版本回滚
 - 介入地点的车机端可视化：把热点做成地图图层，支持「避开此路段」的路线偏好
 - 周报分享到车友群 / 朋友圈：接入服务端出图 + 分享文案接口（`GET /reports/driving/weekly/poster`）
+- 场景支持定时触发（"每天 7:40 通勤出发"）与跨端同步（`/scenes` 服务端存储）

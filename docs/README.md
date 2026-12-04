@@ -12,7 +12,7 @@ docs/
 ├─ 05-security-camera.md  哨兵、电子围栏、告警、千里眼视频流
 ├─ 06-push-events.md      事件推送（MQTT / Webhook / 厂商通道）
 ├─ 07-driving-report.md   驾驶周报、路线能耗、智驾报告、人工介入、介入地点提醒、分享长图
-└─ openapi.yaml           OpenAPI 3.0.3 机器可读定义（46 条路径 / 49 个操作 / 21 个 schema）
+└─ openapi.yaml           OpenAPI 3.0.3 机器可读定义（47 条路径 / 52 个操作 / 21 个 schema）
 ```
 
 ---
@@ -289,7 +289,10 @@ const CarAdapter = {
 | GET | `/vehicles/{vin}/commands/{commandId}` | 指令结果 | 02 |
 | GET | `/vehicles/{vin}/commands` | 指令审计 | 02 |
 | POST | `/vehicles/{vin}/commands/batch` | 批量指令 | 02 |
-| GET | `/vehicles/{vin}/scenes` | 场景列表 | 02 |
+| GET | `/vehicles/{vin}/scenes` | 场景列表（含自定义） | 02 |
+| POST | `/vehicles/{vin}/scenes` | 新建自定义场景 | 02 |
+| PUT | `/vehicles/{vin}/scenes/{sceneId}` | 场景改名 / 改动作 / 调顺序 | 02 |
+| DELETE | `/vehicles/{vin}/scenes/{sceneId}` | 删除自定义场景 | 02 |
 | POST | `/vehicles/{vin}/scenes/{sceneId}/execute` | 执行场景 | 02 |
 | GET | `/vehicles/{vin}/charging` | 充电状态 | 03 |
 | PUT | `/vehicles/{vin}/charging/limit` | 充电上限 | 03 |

@@ -234,33 +234,55 @@ POST /vehicles/{vin}/commands/batch
 ### 7.2 服务端场景（推荐，可跨端复用）
 
 ```http
-GET  /vehicles/{vin}/scenes
-POST /vehicles/{vin}/scenes/{sceneId}/execute
+GET    /vehicles/{vin}/scenes                    # 列表，含自定义，按 order 升序
+POST   /vehicles/{vin}/scenes                    # 新建自定义场景
+PUT    /vehicles/{vin}/scenes/{sceneId}          # 改名 / 改动作 / 调顺序
+DELETE /vehicles/{vin}/scenes/{sceneId}          # 删除自定义场景（内置只能改名）
+POST   /vehicles/{vin}/scenes/{sceneId}/execute  # 执行（服务端展开成批量指令）
 ```
 
-内置场景（App 顶部的 5 个快捷项就对应这 5 个 ID）：
+内置场景（App 顶部默认的 5 个快捷项）：
 
 | sceneId | 名称 | 动作 |
 | --- | --- | --- |
 | `commute` | 通勤出发 | 空调 22°C/3 档/吹面、主驾加热 1 档、方向盘加热、上锁 |
 | `camp` | 露营模式 | 空调 26°C/1 档、四窗 10%、天窗 60%、解锁（车内用电） |
-| `wash` | 洗车模式 | 关窗、关天窗、折耳、上锁、关闭除霜与雨刮 |
+| `wash` | 洗车模式 | 关窗、关天窗、上锁 |
 | `pickup` | 接娃等候 | 空调 24°C/2 档、副驾通风 2 档、上锁 |
-| `nap` | 车内小憩 | 空调 25°C/1 档、四窗 5%、天窗 20%、静音模式 |
+| `nap` | 车内小憩 | 空调 25°C/1 档、四窗 5%、天窗 20% |
 
-自定义场景（可选能力）：
+「内置」只是「不可删除」，改名、改动作、调顺序都允许 —— 用户把「露营模式」改成「海边吹风」是正当需求，不要锁死。
+
+自定义场景（新建 / 改名 / 调序）：
 
 ```json
 POST /vehicles/{vin}/scenes
 {
   "name": "下班回家",
+  "order": 5,
   "steps": [
-    { "cmd": "climate.set", "params": { "targetTempC": 24 } },
-    { "cmd": "climate.seat.set", "params": { "seat": "driver", "heat": 1 } }
-  ],
-  "schedule": { "enabled": true, "time": "18:10", "repeat": "weekday" }
+    { "cmd": "climate.set", "params": { "targetTempC": 24, "fanLevel": 3 } },
+    { "cmd": "climate.seat.set", "params": { "seat": "driver", "heat": 1 } },
+    { "cmd": "doors.lock", "params": {} }
+  ]
 }
 ```
+
+```json
+PUT /vehicles/{vin}/scenes/commute
+{ "name": "早上上班", "order": 0 }
+```
+
+约定：
+
+- `name` 最多 8 个字符（前端 `maxlength=8`，服务端仍需校验，超长返回 `40002`）
+- `order` 是整数，允许稀疏；列表返回时按 `order ASC, createdAt ASC` 排，重排时前端可以只传被拖动的两条
+- `steps` 至少 1 条，否则 `40002`；执行时按数组顺序下发，语义等同 `7.1` 的批量（失败不回滚）
+- 执行走 `POST .../execute`，返回 `batchId`，前端拿到后按批量查询接口轮询
+- 删除内置场景返回 `403 scene.builtin`；删除后被引用的定时任务要一并停用
+- 自定义场景的创建、改名、删除都要写审计（`source=api`），因为「谁改了我的上车温度」是常见投诉点
+
+> **原型当前做法**：`exeed-app.html` 把场景存在 `localStorage` 的 `S.scenes`（字段 `{id,name,cfg}`，`cfg` 是面向前端的语义对象，不是 `steps`），执行时由 `applyScene(cfg)` 落到 `S`。接真网关时把 `cfg` 映射成 `steps` 即可，界面不用改。多端同步时以服务端为唯一真相，冲突按 `updatedAt` 后写胜。
 
 ## 8. 前端交互建议（与 `exeed-app.html` 一致）
 

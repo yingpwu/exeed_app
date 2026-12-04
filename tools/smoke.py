@@ -108,7 +108,42 @@ def main():
         check("长图尺寸 1080x1920", dims == "1080x1920", dims)
         ev("A.closeSheet()")
 
-        total = 19
+        # --- 一键场景自定义 ---
+        cdp.call("Page.navigate", url="file:///" + APP.replace("\\", "/") + "#home")
+        time.sleep(1.3)
+        check("默认五个场景", ev("S.scenes.length") == 5, ev("S.scenes.length"))
+        check("场景条含配置入口", "配置" in (ev("document.querySelector('#tabstrip').innerText") or ""))
+        ev("A.sceneManage()")
+        time.sleep(0.4)
+        check("场景管理列出全部", (ev("document.querySelectorAll('#sheetBody .row').length") or 0) >= 5,
+              ev("document.querySelectorAll('#sheetBody .row').length"))
+
+        ev("A.sceneEdit('s1')")
+        time.sleep(0.4)
+        ev("document.getElementById('scName').value='上班通勤';A.sceneSave('s1')")
+        time.sleep(0.5)
+        check("场景可重命名", ev("S.scenes.find(x=>x.id==='s1').name") == "上班通勤",
+              ev("S.scenes.find(x=>x.id==='s1').name"))
+
+        ev("A.sceneNew()")
+        time.sleep(0.4)
+        ev("document.getElementById('scName').value='冬日暖车';A.sceneSave('__new')")
+        time.sleep(0.5)
+        check("新建场景追加到条上", ev("S.scenes.length") == 6 and ev("S.scenes[5].name") == "冬日暖车",
+              ev("JSON.stringify(S.scenes.map(x=>x.name))"))
+
+        ev("A.scene(S.scenes[5].id)")
+        time.sleep(1.6)
+        check("自定义场景可执行", ev("S.climate.on") is True and ev("S.climate.temp") == 24,
+              "%s/%s" % (ev("S.climate.on"), ev("S.climate.temp")))
+
+        ev("A.sceneDel('s1')")
+        time.sleep(0.4)
+        ev("document.getElementById('cfmOk').click()")
+        time.sleep(0.5)
+        check("场景可删除", ev("S.scenes.length") == 5, ev("S.scenes.length"))
+
+        total = 26
         print("\n结果：%d 通过 / %d 失败" % (total - len(fails), len(fails)))
         sys.exit(1 if fails else 0)
     finally:

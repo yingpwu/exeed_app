@@ -35,6 +35,12 @@ SCROLLS = [
     ("report", 3, "07-report-adas"),
 ]
 
+# 弹层截图：(hash, 触发 JS, 文件名) —— 一键场景管理 / 编辑
+SHEETS = [
+    ("home", "A.sceneManage()", "10-scenes"),
+    ("home", "A.sceneEdit('s2')", "11-scene-edit"),
+]
+
 
 def wait_port(timeout=15):
     end = time.time() + timeout
@@ -131,6 +137,18 @@ def main():
                 "(()=>{const c=document.querySelectorAll('.view .card')[%d];"
                 "window.scrollTo(0, c.offsetTop - 132);})()" % idx
             ))
+            time.sleep(0.7)
+            shot = cdp.call("Page.captureScreenshot", format="png", captureBeyondViewport=False)
+            path = os.path.join(OUT, name + ".png")
+            with open(path, "wb") as f:
+                f.write(base64.b64decode(shot["data"]))
+            print("saved", path)
+
+        # 一键场景：管理列表 / 编辑弹层
+        for key, js, name in SHEETS:
+            cdp.call("Page.navigate", url="file:///" + APP.replace("\\", "/") + "#" + key)
+            time.sleep(1.4)
+            cdp.call("Runtime.evaluate", expression=js)
             time.sleep(0.7)
             shot = cdp.call("Page.captureScreenshot", format="png", captureBeyondViewport=False)
             path = os.path.join(OUT, name + ".png")
