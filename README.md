@@ -1,5 +1,7 @@
 # 星途智控 · EXEED Control（重做版 App 原型）
 
+画面在线预览:[<https://yingpwu.github.io/exeed_app/exeed-app.html>](https://yingpwu.github.io/exeed_app/exeed-app.html)
+
 **v0.1** 
 
 单文件手机端网页 App（PWA），从零重做星途官方 App 的控车部分，补齐官方 App 没做透的远程控车、能耗与充电、数字钥匙、安防四块能力。
